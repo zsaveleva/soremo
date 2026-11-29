@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
 import { useBuilding } from '../../api/queries';
-import type { Doc, DocKind } from '../../api/types';
+import type { Doc, DocKind, DocumentDetails, UtilityResource } from '../../api/types';
 import { upload } from '../../api/upload';
 import { TopBar } from '../../app/TopBar';
 import { AccuracyMeter, Badge, Button, ButtonLink, Field, FileDrop, Input, Select, Skeleton, Table, useToast } from '../../design/components';
@@ -12,6 +11,7 @@ import { formatBytes, formatDateShort } from '../../lib/format';
 import { DOC_KIND_LABEL, REVIEW_LABEL, REVIEW_TONE } from '../../lib/labels';
 import { useSession } from '../auth/session';
 import s from './DocumentsPage.module.css';
+import { freshness, INFORMATION, RESOURCES } from '../information/catalogue';
 
 const MAX = 50 * 1024 * 1024;
 const ACCEPT = '.pdf,.docx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -22,6 +22,7 @@ type Item = {
   file: File;
   kind: DocKind;
   issuedOn: string;
+  details: DocumentDetails;
   progress?: number;
   error?: string;
   done?: boolean;
@@ -31,12 +32,18 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export function DocumentsPage() {
   const id = Number(useParams().id);
+  const [params] = useSearchParams();
+  const presetKind = params.get('kind');
+  const presetResource = params.get('resource');
+  const backReport = params.get('report');
   const { user, loading } = useSession();
   const { data: b } = useBuilding(id);
   const qc = useQueryClient();
   const toast = useToast();
   const [items, setItems] = useState<Item[]>([]);
   const [sending, setSending] = useState(false);
+  const [providerRole, setProviderRole] = useState<'owner' | 'representative'>('owner');
+  const [confirmed, setConfirmed] = useState(false);
   const existing = useQuery({
     queryKey: ['building-docs', id],
     enabled: !!user,
@@ -51,8 +58,9 @@ export function DocumentsPage() {
       ...files.map((file) => ({
         id: crypto.randomUUID(),
         file,
-        kind: (/обслед|заключ|тех/i.test(file.name) ? 'survey' : 'other') as DocKind,
+        kind: (presetKind && presetKind in DOC_KIND_LABEL ? presetKind : /паспорт/i.test(file.name) ? 'technical_passport' : /изыскан/i.test(file.name) ? 'engineering_survey' : /обслед|заключ/i.test(file.name) ? 'survey' : 'other') as DocKind,
         issuedOn: '',
+        details: { resource: presetResource && presetResource in RESOURCES ? presetResource as UtilityResource : 'electricity' },
         error: !OK_EXT.test(file.name)
           ? 'Формат не подходит: нужны PDF, DOCX, JPG или PNG'
           : file.size > MAX
@@ -72,6 +80,13 @@ export function DocumentsPage() {
       const form = new FormData();
       form.set('kind', it.kind);
       form.set('issued_on', it.issuedOn);
+      form.set('issuer', it.details.issuer ?? '');
+      form.set('valid_until', it.details.valid_until ?? '');
+      form.set('provider_role', providerRole);
+      if (it.kind === 'network_tu' || it.kind === 'network_contract') {
+        form.set('resource', it.details.resource ?? 'electricity');
+        form.set('capacity', it.details.capacity ?? '');
+      }
       form.set('file', it.file);
       try {
         await upload<Doc>(`/buildings/${id}/documents`, form, (p) => patch(it.id, { progress: p }));
@@ -95,11 +110,12 @@ export function DocumentsPage() {
     <>
       <TopBar />
       <main className={s.page}>
-        <ButtonLink to={`/map?b=${id}`} variant="ghost" size="sm" icon={ArrowLeft} className={s.back}>
-          К объекту
+        <ButtonLink to={backReport ? `/reports/${encodeURIComponent(backReport)}` : `/map?b=${id}`} variant="ghost" size="sm" className={s.back}>
+          {backReport ? 'К отчёту' : 'К объекту'}
         </ButtonLink>
         <h1 className={s.title}>Документы по объекту</h1>
         {b ? <p className={s.addr}>{b.address}{b.name ? `, ${b.name}` : ''}</p> : <Skeleton width={260} height={20} />}
+        <p className={s.intro}>Собственник или его представитель может бесплатно добавить документы по объекту. Укажите источник и дату: устаревшие документы остаются полезными для истории, но требуют сверки перед расчётом.</p>
 
         {b && (
           <div className={s.meter}>
@@ -108,7 +124,7 @@ export function DocumentsPage() {
               hint={
                 b.accuracy.level === 'high'
                   ? 'Принято техобследование: отчёт по объекту можно пересчитать бесплатно.'
-                  : 'Техническое обследование или экспертиза поднимут точность до ≈85%, иной документ — до ≈60%.'
+                  : 'Техническое обследование и экспертиза уточняют расчёт после проверки. ГПЗУ, документы сетей и техпаспорт дополняют сведения, но сами по себе не подтверждают техническое состояние.'
               }
             />
           </div>
@@ -118,6 +134,9 @@ export function DocumentsPage() {
           <h2 id="up-h" className={s.h2}>
             Загрузить
           </h2>
+          <Field label="Кто предоставляет документы">
+            {(p) => <Select {...p} value={providerRole} disabled={sending} onChange={(e) => setProviderRole(e.target.value as 'owner' | 'representative')}><option value="owner">Собственник</option><option value="representative">Представитель собственника</option></Select>}
+          </Field>
           <FileDrop
             files={items.map((i) => ({ id: i.id, file: i.file, progress: i.progress, error: i.error }))}
             onAdd={add}
@@ -134,9 +153,7 @@ export function DocumentsPage() {
                   <Field label="Тип документа">
                     {(p) => (
                       <Select {...p} value={it.kind} disabled={sending} onChange={(e) => patch(it.id, { kind: e.target.value as DocKind })}>
-                        <option value="survey">Техническое обследование</option>
-                        <option value="expertise">Экспертиза</option>
-                        <option value="other">Иной документ</option>
+                        {Object.entries(DOC_KIND_LABEL).map(([kind,label]) => <option key={kind} value={kind}>{label}</option>)}
                       </Select>
                     )}
                   </Field>
@@ -145,18 +162,33 @@ export function DocumentsPage() {
                       <Input {...p} type="date" max={today()} min="1950-01-01" value={it.issuedOn} disabled={sending} onChange={(e) => patch(it.id, { issuedOn: e.target.value })} />
                     )}
                   </Field>
+                  <Field label="Кем выдан документ">
+                    {(p) => <Input {...p} value={it.details.issuer ?? ''} maxLength={200} disabled={sending} onChange={(e) => patch(it.id, { details: { ...it.details, issuer: e.target.value } })} />}
+                  </Field>
+                  <Field label="Действует до (если указано)" error={it.details.valid_until && it.details.valid_until < it.issuedOn ? 'Дата окончания раньше даты документа' : undefined}>
+                    {(p) => <Input {...p} type="date" min={it.issuedOn || undefined} value={it.details.valid_until ?? ''} disabled={sending} onChange={(e) => patch(it.id, { details: { ...it.details, valid_until: e.target.value } })} />}
+                  </Field>
+                  {(it.kind === 'network_tu' || it.kind === 'network_contract') && <>
+                    <Field label="Инженерная сеть">
+                      {(p) => <Select {...p} value={it.details.resource ?? 'electricity'} disabled={sending} onChange={(e) => patch(it.id, { details: { ...it.details, resource: e.target.value as UtilityResource, capacity: '' } })}>{Object.entries(RESOURCES).map(([value,r]) => <option key={value} value={value}>{r.title}</option>)}</Select>}
+                    </Field>
+                    <Field label={RESOURCES[it.details.resource ?? 'electricity'].capacity}>
+                      {(p) => <Input {...p} maxLength={200} value={it.details.capacity ?? ''} disabled={sending} onChange={(e) => patch(it.id, { details: { ...it.details, capacity: e.target.value } })} />}
+                    </Field>
+                  </>}
                 </li>
               ))}
             </ul>
           )}
+          <label className={s.confirm}><input type="checkbox" checked={confirmed} disabled={sending} onChange={(e) => setConfirmed(e.target.checked)} />Подтверждаю, что я собственник или уполномоченный представитель и могу предоставить эти документы для анализа объекта.</label>
           <div className={s.actions}>
-            <Button variant="primary" disabled={!ready.length || missingDate} onClick={send} pending={sending} pendingLabel="Загружаем…">
+            <Button variant="primary" disabled={!ready.length || missingDate || !confirmed || ready.some((i) => !!i.details.valid_until && i.details.valid_until < i.issuedOn)} onClick={send} pending={sending} pendingLabel="Загружаем…">
               Отправить на проверку
             </Button>
             <p className={s.note}>
               {ready.length && missingDate
                 ? 'Укажите дату у каждого документа.'
-                : 'Проверка занимает до 2 рабочих дней. Решение придёт в кабинет; после принятия отчёт пересчитывается бесплатно.'}
+                : !confirmed ? 'Подтвердите право предоставлять документы.' : 'Файлы проходят модерацию. Проверка документа не подтверждает право собственности и не заменяет сверку с источником.'}
             </p>
           </div>
         </section>
@@ -165,7 +197,7 @@ export function DocumentsPage() {
           <h2 id="ex-h" className={s.h2}>
             Загруженные
           </h2>
-          {!existing.data ? (
+          {existing.error ? <p role="alert">{existing.error.message} <Button variant="ghost" onClick={() => existing.refetch()}>Повторить</Button></p> : !existing.data ? (
             <Skeleton height={80} />
           ) : (
             <Table
@@ -182,6 +214,9 @@ export function DocumentsPage() {
                       <span className={s.sub}>
                         {DOC_KIND_LABEL[d.kind]} от {formatDateShort(d.issued_on)}, {formatBytes(d.size)}
                       </span>
+                      {d.details?.issuer && <span className={s.sub}>Источник: {d.details.issuer}</span>}
+                      {d.details?.resource && <span className={s.sub}>{RESOURCES[d.details.resource].title}{d.details.capacity ? ` · ${d.details.capacity}` : ' · Мощность не указана'}</span>}
+                      {d.details?.valid_until && <span className={s.sub}>Действует до {formatDateShort(d.details.valid_until)}</span>}
                     </span>
                   ),
                 },
@@ -192,6 +227,7 @@ export function DocumentsPage() {
                   render: (d) => (
                     <span className={s.fileCell}>
                       <Badge tone={REVIEW_TONE[d.status]}>{REVIEW_LABEL[d.status]}</Badge>
+                      {(() => { const item = INFORMATION.find((i) => i.kind === d.kind); const f = freshness({ issued_on: d.issued_on, details: d.details ?? {} }, item ?? { months: 12 }, today()); return <Badge tone={f.tone}>{f.label}</Badge>; })()}
                       {d.review_comment && <span className={s.sub}>{d.review_comment}</span>}
                     </span>
                   ),

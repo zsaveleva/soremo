@@ -16,6 +16,12 @@ export const DOC_KIND_LABEL: Record<DocKind, string> = {
   survey: 'Техническое обследование',
   expertise: 'Экспертиза',
   other: 'Иной документ',
+  urban_plan: 'Градостроительный план (ГПЗУ)',
+  cadastral_plan: 'Кадастровый план / выписка ЕГРН',
+  technical_passport: 'Технический паспорт',
+  engineering_survey: 'Результаты инженерных изысканий',
+  network_tu: 'Технические условия подключения',
+  network_contract: 'Договор технологического присоединения',
 };
 
 export const REVIEW_LABEL: Record<ReviewStatus, string> = {

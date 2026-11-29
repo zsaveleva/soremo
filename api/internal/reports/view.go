@@ -31,8 +31,12 @@ type View struct {
 	Building buildings.Card       `json:"building"`
 	Result   *engine.EngineOutput `json:"result"`
 	// Share — открытая ссылка на отчёт; видит только владелец.
-	Share    *Share `json:"share,omitempty"`
-	CanShare bool   `json:"can_share,omitempty"`
+	Share              *Share                    `json:"share,omitempty"`
+	CanShare           bool                      `json:"can_share,omitempty"`
+	Variants           []Variant                 `json:"variants,omitempty"`
+	Dossier            []store.DossierDocument   `json:"dossier"`
+	InformationAsOf    string                    `json:"information_as_of"`
+	InformationRequest *store.InformationRequest `json:"information_request,omitempty"`
 }
 
 type Demo struct {

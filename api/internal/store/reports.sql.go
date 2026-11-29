@@ -13,7 +13,7 @@ import (
 )
 
 const acceptedDocuments = `-- name: AcceptedDocuments :many
-SELECT kind, issued_on FROM documents WHERE building_id = $1 AND status = 'accepted' ORDER BY issued_on DESC
+SELECT kind, issued_on FROM documents WHERE building_id = $1 AND status = 'accepted' AND issued_on >= CURRENT_DATE - interval '5 years' AND NOT EXISTS (SELECT 1 FROM document_details x WHERE x.document_id=documents.id AND nullif(x.details->>'valid_until','')::date < CURRENT_DATE) ORDER BY issued_on DESC
 `
 
 type AcceptedDocumentsRow struct {

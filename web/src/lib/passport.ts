@@ -77,11 +77,11 @@ export function passportRows(b: BuildingCard): PassportRow[] {
 
   if (b.accuracy.docs_accepted > 0)
     rows.push({
-      label: 'Техническое состояние',
-      value: `Документов принято: ${b.accuracy.docs_accepted}`,
-      source: 'Документы собственника, проверены экспертом',
+      label: 'Документы по объекту',
+      value: `Принято: ${b.accuracy.docs_accepted}. Техническое состояние требует отдельного обследования.`,
+      source: 'Загруженные документы; актуальность и техническое состояние требуют сверки',
       date: b.accuracy.latest_accepted_on ?? null,
-      status: 'confirmed',
+      status: 'estimate',
     });
   else
     rows.push({

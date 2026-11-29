@@ -169,6 +169,12 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID, p auth.Principal) (View
 		return View{}, err
 	}
 	v.CanShare = r.UserID == p.UserID && r.Status == "ready"
+	if r.UserID == p.UserID {
+		v.InformationRequest, err = s.q.InformationRequest(ctx, r.ID)
+		if err != nil {
+			return View{}, err
+		}
+	}
 	if r.UserID == p.UserID && r.ShareToken.Valid {
 		v.Share = &Share{Token: r.ShareToken.String, SharedAt: r.SharedAt.Time}
 	}
@@ -195,6 +201,11 @@ func (s *Service) GetShared(ctx context.Context, token string) (View, error) {
 		return View{}, err
 	}
 	v.Kind = "shared"
+	for i := range v.Dossier {
+		v.Dossier[i].ID = ""
+		v.Dossier[i].FileName = ""
+		v.Dossier[i].Mime = ""
+	}
 	return v, nil
 }
 
@@ -271,6 +282,15 @@ func (s *Service) view(ctx context.Context, r store.Report) (View, error) {
 		engine.Annotate(in, &out)
 		v.Result = &out
 	}
+	v.Variants, err = s.variants(ctx, r.ID)
+	if err != nil {
+		return View{}, err
+	}
+	v.Dossier, err = s.q.ReportDossier(ctx, r.BuildingID, r.UserID)
+	if err != nil {
+		return View{}, err
+	}
+	v.InformationAsOf = time.Now().UTC().Format("2006-01-02")
 	return v, nil
 }
 

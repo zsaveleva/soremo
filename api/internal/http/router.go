@@ -15,6 +15,7 @@ import (
 	"github.com/soremo/city/api/internal/auth"
 	"github.com/soremo/city/api/internal/buildings"
 	"github.com/soremo/city/api/internal/documents"
+	"github.com/soremo/city/api/internal/engine"
 	"github.com/soremo/city/api/internal/reports"
 	"github.com/soremo/city/api/internal/store"
 )
@@ -85,6 +86,7 @@ func NewRouter(d Deps) http.Handler {
 			r.Post("/logout", ah.logout)
 		})
 		r.Get("/packages", acc.packages)
+		r.Get("/scenario-functions", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, engine.Functions()) })
 
 		// Отчёт читает владелец, админ или печатный токен этого отчёта.
 		r.With(requireReader).Get("/reports/{id}", rh.get)
@@ -99,7 +101,12 @@ func NewRouter(d Deps) http.Handler {
 			r.Post("/buildings/{id}/reports", rh.start)
 			r.Get("/reports/{id}/pdf", rh.pdfFile)
 			r.Post("/reports/{id}/share", rh.share)
+			r.Post("/reports/{id}/information-request", rh.requestInformation)
+			r.Delete("/reports/{id}/information-request", rh.requestInformation)
 			r.Delete("/reports/{id}/share", rh.unshare)
+			r.With(rateLimit(240, 30)).Post("/reports/{id}/variants/preview", rh.previewVariant)
+			r.Post("/reports/{id}/variants", rh.saveVariant)
+			r.Delete("/reports/{id}/variants/{variantID}", rh.deleteVariant)
 			r.Get("/me/reports", rh.mine)
 
 			r.Post("/buildings/{id}/documents", dh.upload)

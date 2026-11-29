@@ -1,9 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownToLine, Info, Upload } from 'lucide-react';
 import type { Report, Scenario, TEPValues } from '../../api/types';
-import { AccuracyMeter, Badge, Button, ButtonLink, Icon, Table } from '../../design/components';
-import { DocSection, DocShell, type DocNavItem } from '../../design/DocShell';
+import { AccuracyMeter, Badge, Button, ButtonLink, Icon, Table, Tabs } from '../../design/components';
+import { DocSection, DocShell } from '../../design/DocShell';
 import { FUNCTION_LABEL } from '../../lib/labels';
 import { contextRows } from '../../lib/context';
 import {
@@ -18,6 +18,8 @@ import {
 import { ZoningBar } from './ZoningBar';
 import { FeasibilityBadge, FeasibilityLabel, PassportSummary, PassportTable, SourceLinks, ZonesList } from './Facts';
 import s from './ReportView.module.css';
+import { VariantComparison } from '../workshop/VariantComparison';
+import { InformationDossier } from '../information/InformationDossier';
 
 type Props = {
   report: Report;
@@ -30,6 +32,16 @@ type Props = {
   print?: boolean;
 };
 
+type ReportViewName = 'overview' | 'scenarios' | 'documents' | 'object';
+const VIEW_ANCHORS: Record<ReportViewName,string> = { overview:'summary',scenarios:'scenarios',documents:'information',object:'object' };
+function viewForHash(hash: string): ReportViewName {
+  const key = hash.replace(/^#/, '');
+  if (key === 'information') return 'documents';
+  if (key.startsWith('scenario') || key === 'compare' || key === 'variants') return 'scenarios';
+  if (['object','constraints','method'].includes(key)) return 'object';
+  return 'overview';
+}
+
 const SCALE = { local: 'Местного значения', city: 'Общегородского значения' };
 
 export function ReportView({ report, improveAction, onDownload, downloading, actions, print }: Props) {
@@ -37,32 +49,42 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
   const b = report.building;
   const level = report.accuracy_level;
   const best = r.scenarios[0]!;
-  const passport = useRef<HTMLDetailsElement>(null);
+  const article = useRef<HTMLElement>(null);
   useEffect(() => {
-    let wasOpen = false;
-    const before = () => { if (passport.current) { wasOpen = passport.current.open; passport.current.open = true; } };
-    const after = () => { if (passport.current) passport.current.open = wasOpen; };
+    let states: [HTMLDetailsElement, boolean][] = [];
+    let printing = false;
+    const before = () => { if (printing) return; printing = true; states = Array.from(article.current?.querySelectorAll('details') ?? []).map((node) => [node, node.open]); states.forEach(([node]) => { node.open = true; }); };
+    const after = () => { if (!printing) return; states.forEach(([node, open]) => { node.open = open; }); states = []; printing = false; };
     window.addEventListener('beforeprint', before);
     window.addEventListener('afterprint', after);
     return () => { window.removeEventListener('beforeprint', before); window.removeEventListener('afterprint', after); };
   }, []);
 
-  const nav: DocNavItem[] = [
-    { id: 'summary', label: 'Резюме' },
-    { id: 'object', label: 'Объект и контекст' },
-    { id: 'constraints', label: 'Зоны и ограничения' },
-    ...((r.tech_risks?.length ?? 0) > 0 ? [{ id: 'technical', label: 'Риски техсостояния' }] : []),
-    { id: 'scenarios', label: 'Сценарии' },
-    ...r.scenarios.map((sc, i) => ({ id: `scenario-${i + 1}`, label: sc.title, level: 2 as const })),
-    { id: 'compare', label: 'Сравнение сценариев' },
-    ...((r.next_steps?.length ?? 0) > 0 ? [{ id: 'next', label: 'Следующие шаги' }] : []),
-    ...(level !== 'high' ? [{ id: 'accuracy', label: 'Как повысить точность' }] : []),
-    { id: 'method', label: 'Методика' },
-  ];
+  const [view, setView] = useState<ReportViewName>(() => viewForHash(window.location.hash));
+  useEffect(() => {
+    const navigate = () => {
+      setView(viewForHash(window.location.hash));
+      window.requestAnimationFrame(() => {
+        const target = document.getElementById(window.location.hash.slice(1));
+        const details = target?.querySelector<HTMLDetailsElement>('details[data-scenario]');
+        if (details) details.open = true;
+        target?.scrollIntoView({block:'start'});
+      });
+    };
+    window.addEventListener('hashchange', navigate);
+    navigate();
+    return () => window.removeEventListener('hashchange', navigate);
+  }, []);
+  const chooseView = (next: ReportViewName) => {
+    setView(next);
+    window.history.replaceState(null, '', `#${VIEW_ANCHORS[next]}`);
+    window.requestAnimationFrame(() => document.getElementById(VIEW_ANCHORS[next])?.scrollIntoView({block:'start'}));
+  };
+  const hidden = (name: ReportViewName) => !print && view !== name;
 
   return (
-    <DocShell nav={print ? undefined : nav} navLabel="Разделы отчёта">
-      <article className={s.report} data-print={print || undefined}>
+    <DocShell>
+      <article ref={article} className={s.report} data-print={print || undefined}>
         <header className={s.head}>
           <div className={s.kicker}>
             {report.kind === 'demo' ? (
@@ -81,7 +103,7 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
           </p>
           <div className={s.headRow}>
             <div className={s.meter}>
-              <AccuracyMeter level={level} hint={level === 'high' ? 'Отчёт уточнён по техобследованию.' : undefined} />
+              <AccuracyMeter level={level} compact />
             </div>
             {!print && <div className={s.headActions} data-no-print>
             {onDownload && (
@@ -94,8 +116,13 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
           </div>
         </header>
 
-        <DocSection id="summary" title="Резюме">
-          <p className={s.summary}>{r.summary}</p>
+        <div className={s.reportTabs}>
+        <Tabs label="Разделы отчёта" value={view} onChange={chooseView} items={[
+          {value:'overview',label:'Обзор'}, {value:'scenarios',label:'Сценарии',count:r.scenarios.length},
+          {value:'documents',label:'Документы'}, {value:'object',label:'Объект'},
+        ]}>
+        <DocSection id="summary" title="Резюме" hidden={hidden('overview')}>
+          <div className={s.recommendation}><span>Рекомендуемый сценарий</span>{best.feasibility && <FeasibilityBadge status={best.feasibility.status} />}<h3>{best.title}</h3></div>
           <dl className={s.keyNums} aria-label={`Ключевые показатели сценария «${best.title}»`}>
             <div>
               <dt>Капвложения</dt>
@@ -110,20 +137,29 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
               <dd>{formatRubRange(best.economics.revenue_year_rub)}</dd>
             </div>
           </dl>
-          <p className={s.keyNote}>Показатели рекомендуемого сценария «{best.title}».</p>
+          <div className={s.overviewLinks}>
+            <button onClick={() => chooseView('scenarios')}><span>Варианты использования</span><strong>{r.scenarios.length} сценария</strong><span>Сравнить показатели</span></button>
+            <button onClick={() => chooseView('documents')}><span>Состав данных</span><strong>{report.dossier?.length ?? 0} документов</strong><span>Выбрать нужные сведения</span></button>
+            <button onClick={() => chooseView('object')}><span>Участок и окружение</span><strong>{b.pzz_zone}</strong><span>Проверить ограничения</span></button>
+          </div>
+          <details className={s.disclosure} open={print || undefined}><summary>Обоснование рекомендации</summary><p className={s.summary}>{r.summary}</p></details>
           {(r.warnings ?? []).length > 0 && (
-            <ul className={s.warnings}>
+            <details className={s.disclosure} open={print || undefined}><summary>Допущения и предупреждения <span>{r.warnings.length}</span></summary><ul className={s.warnings}>
               {(r.warnings ?? []).map((w) => (
                 <li key={w}>
                   <Icon as={Info} size={16} />
                   {w}
                 </li>
               ))}
-            </ul>
+            </ul></details>
           )}
         </DocSection>
 
-        <DocSection id="object" title="Объект и контекст">
+        <DocSection id="information" title="Данные и документы" hidden={hidden('documents')}>
+          <InformationDossier report={report} print={print} />
+        </DocSection>
+
+        <DocSection hidden={hidden('object')} id="object" title="Объект и контекст">
           <div className={s.twoCol}>
             <dl className={s.facts}>
               <Fact k="Год постройки" v={String(b.year_built)} />
@@ -140,7 +176,7 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
               ))}
             </dl>
           </div>
-          <details ref={passport} className={s.passport} open={print || undefined}>
+          <details className={s.passport} open={print || undefined}>
             <PassportSummary>Паспорт здания: источники и даты</PassportSummary>
             <PassportTable b={b} />
           </details>
@@ -153,33 +189,33 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
           )}
         </DocSection>
 
-        <DocSection id="constraints" title="Зоны и ограничения">
+        <DocSection hidden={hidden('object')} id="constraints" title="Зоны и ограничения">
           <ZonesList b={b} />
           <SourceLinks print={print} />
           <p className={s.assume}>Оценка реализуемости — предварительная проверка модели. Демо-разметку и исходные сведения нужно сверить с актуальными данными участка.</p>
         </DocSection>
 
-        {!!r.tech_risks?.length && <DocSection id="technical" title="Риски техсостояния для бюджета">
+        {!!r.tech_risks?.length && <DocSection hidden={hidden('overview')} id="technical" title="Риски техсостояния для бюджета">
           <div className={s.technicalSection}>
           <ul className={s.technicalRisks}>{r.tech_risks.map((risk) => <li key={risk.element}>
-            <div className={s.technicalBody}><h3>{risk.element}</h3><p>{risk.note}</p></div>
-            <div className={s.reserve}><strong>{formatNumber(risk.reserve.min)}–{formatNumber(risk.reserve.max)}<span>%</span></strong><span>резерв</span></div>
+            <details className={s.riskDetail} open={print || undefined}><summary><span>{risk.element}</span><strong>{formatNumber(risk.reserve.min)}–{formatNumber(risk.reserve.max)}%</strong></summary><p>{risk.note}</p></details>
           </li>)}</ul>
-          <p className={s.explanation}>Резервы показывают чувствительность бюджета к состоянию элементов. Они не прибавлены к капвложениям и не складываются автоматически.</p>
+          <p className={s.explanation}>Резервы не включены в капвложения и не складываются автоматически.</p>
           </div>
         </DocSection>}
 
         <DocSection
           id="scenarios"
+          hidden={hidden('scenarios')}
           title="Сценарии"
-          lead={`${r.scenarios.length} сценария в порядке рекомендации. Число сценариев зависит от точности: 2 при низкой, 3 при средней, 4 при высокой.`}
+          lead="Сравните ключевые показатели. Детали открываются у нужного сценария."
         >
           {r.scenarios.map((sc, i) => (
-            <ScenarioSection key={sc.title} sc={sc} index={i} level={level} />
+            <ScenarioSection key={sc.title} sc={sc} index={i} level={level} print={print} />
           ))}
         </DocSection>
 
-        <DocSection id="compare" title="Сравнение сценариев">
+        <DocSection hidden={hidden('scenarios')} id="compare" title="Сравнение сценариев">
           <Table
             rows={r.scenarios}
             rowKey={(sc) => sc.title}
@@ -195,16 +231,22 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
           />
         </DocSection>
 
-        {!!r.next_steps?.length && <DocSection id="next" title="Следующие шаги">
-          <ol className={s.nextSteps}>{r.next_steps.map((step, i) => <li key={step}>
+        {!!report.variants?.length && <DocSection hidden={hidden('scenarios')} id="variants" title="Варианты собственника">
+          <p className={s.assume}>Пользовательские гипотезы по тому же снимку здания. Изменённые допущения не повышают точность и не снимают ограничения.</p>
+          <VariantComparison original={best} variants={report.variants} />
+        </DocSection>}
+
+        {!!r.next_steps?.length && <DocSection hidden={hidden('overview')} id="next" title="Следующие шаги">
+          <details className={s.disclosure} open={print || undefined}><summary>План дальнейших действий <span>{r.next_steps.length}</span></summary><ol className={s.nextSteps}>{r.next_steps.map((step, i) => <li key={step}>
             <span className={s.stepNumber} aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><span>{step}</span>
-          </li>)}</ol>
+          </li>)}</ol></details>
         </DocSection>}
 
         {level !== 'high' && (
-          <DocSection id="accuracy" title="Как повысить точность">
+          <DocSection hidden={hidden('overview')} id="accuracy" title="Как повысить точность">
             <div className={s.improve}>
-              <table className={s.levels}>
+              {!print && <div data-no-print>{improveAction}</div>}
+              <details className={s.disclosure} open={print || undefined}><summary>Как документы уточняют расчёт</summary><table className={s.levels}>
                 <thead>
                   <tr>
                     <th scope="col" />
@@ -235,15 +277,17 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
                 допустимые функции. Подойдёт техническое заключение или экспертиза не старше пяти лет. Проверка занимает до
                 2 рабочих дней, пересчёт после неё бесплатный.
               </p>
-              {!print && <div data-no-print>{improveAction}</div>}
+              </details>
             </div>
           </DocSection>
         )}
 
-        <DocSection id="method" title="Методика">
-          <p className={s.method}>{r.methodology}</p>
+        <DocSection hidden={hidden('object')} id="method" title="Методика">
+          <details className={s.disclosure} open={print || undefined}><summary>Источники и принципы расчёта</summary><p className={s.method}>{r.methodology}</p></details>
           <p className={s.engine}>Версия модели: {report.engine_version}</p>
         </DocSection>
+        </Tabs>
+        </div>
       </article>
     </DocShell>
   );
@@ -270,12 +314,14 @@ function tepValue(v: number, area?: boolean) {
   return area ? formatArea(v) : formatNumber(v);
 }
 
-function ScenarioSection({ sc, index, level }: { sc: Scenario; index: number; level: Report['accuracy_level'] }) {
+function ScenarioSection({ sc, index, level, print }: { sc: Scenario; index: number; level: Report['accuracy_level']; print?: boolean }) {
   const id = `scenario-${index + 1}`;
   const e = sc.economics;
   const a = sc.assumptions;
   return (
     <section id={id} className={s.scenario} aria-labelledby={`${id}-h`}>
+      <details className={s.scenarioDetails} data-scenario open={print || undefined}>
+      <summary>
       <div className={s.scHead}>
         <h3 id={`${id}-h`} className={s.scTitle}>
           {sc.title}
@@ -285,6 +331,15 @@ function ScenarioSection({ sc, index, level }: { sc: Scenario; index: number; le
           {SCALE[sc.scale]}
         </p>
       </div>
+      <dl className={s.scenarioStats}>
+        <div><dt>Капвложения</dt><dd>{formatRubRange(e.capex_rub)}</dd></div>
+        <div><dt>Окупаемость</dt><dd>{formatYearsRange(e.payback_years)}</dd></div>
+        <div><dt>Арендопригодная площадь</dt><dd>{formatArea(sc.tep.after.area_rentable_m2)}</dd></div>
+      </dl>
+      <span className={s.scenarioHint}>Показатели, зонирование и риски</span>
+      {sc.feasibility && <FeasibilityBadge status={sc.feasibility.status} />}
+      </summary>
+      <div className={s.scenarioBody}>
       <p className={s.scText}>{sc.description}</p>
 
       {sc.feasibility && <div className={s.assessment}>
@@ -360,6 +415,8 @@ function ScenarioSection({ sc, index, level }: { sc: Scenario; index: number; le
           <li key={r}>{r}</li>
         ))}
       </ul>
+      </div>
+      </details>
     </section>
   );
 }

@@ -1,12 +1,13 @@
-import { Upload } from 'lucide-react';
+import { useState } from 'react';
+import { FileText, Upload } from 'lucide-react';
 import type { BuildingCard } from '../../api/types';
 import { useBuilding } from '../../api/queries';
-import { AccuracyMeter, Badge, Button, ButtonLink, Skeleton, SkeletonText } from '../../design/components';
+import { AccuracyMeter, Badge, Button, ButtonLink, Modal, Skeleton, SkeletonText } from '../../design/components';
 import { FUNCTION_LABEL } from '../../lib/labels';
-import { formatArea, formatDate, formatObjects } from '../../lib/format';
+import { formatArea, formatDate, formatObjects, plural } from '../../lib/format';
 import { contextRows } from '../../lib/context';
 import { useSession } from '../auth/session';
-import { PassportSummary, PassportTable, SourceLinks, ZonesList } from '../reports/Facts';
+import { PassportTable, SourceLinks, ZonesList } from '../reports/Facts';
 import s from './ObjectPanel.module.css';
 
 export function ObjectPanelBody({ id }: { id: number }) {
@@ -41,6 +42,9 @@ export function ObjectTitle({ id }: { id: number }) {
 }
 
 function ObjectCard({ b }: { b: BuildingCard }) {
+  const [passportOpen, setPassportOpen] = useState(false);
+  const context = contextRows(b.context);
+  const zones = b.zones?.items.filter((z) => z.effect !== 'info') ?? [];
   const object = [
     ['Площадь здания', formatArea(b.area_total_m2)],
     ['Этажность', String(b.floors)],
@@ -60,24 +64,26 @@ function ObjectCard({ b }: { b: BuildingCard }) {
         </div>
       )}
 
-      <section aria-labelledby="obj-h">
-        <h3 id="obj-h" className={s.h3}>
-          Объект
-        </h3>
+      <dl className={s.keyFacts} aria-label="Главное об объекте">
+        {object.slice(0,4).map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      <div className={s.metro}><span>Ближайшее метро</span><strong>{context[0]?.value}</strong></div>
+      <div className={s.quickTags}><Badge tone="neutral">ПЗЗ: {b.pzz_zone}</Badge>{b.is_okn && <Badge tone="pending">Объект культурного наследия</Badge>}</div>
+
+      <details className={s.disclosure}>
+        <summary>Характеристики здания</summary>
         <dl className={s.facts}>
-          {object.map(([k, v]) => (
+          {object.slice(4).map(([k, v]) => (
             <div key={k} className={s.fact}>
               <dt>{k}</dt>
               <dd>{v}</dd>
             </div>
           ))}
         </dl>
-      </section>
+      </details>
 
-      <section aria-labelledby="ctx-h">
-        <h3 id="ctx-h" className={s.h3}>
-          Контекст
-        </h3>
+      <details className={s.disclosure}>
+        <summary>Окружение <span>{b.context.social_500m} {plural(b.context.social_500m,'социальный объект','социальных объекта','социальных объектов')} рядом</span></summary>
         <dl className={s.context}>
           {contextRows(b.context).map((r) => (
             <div key={r.label} className={s.ctx}>
@@ -89,40 +95,22 @@ function ObjectCard({ b }: { b: BuildingCard }) {
             </div>
           ))}
         </dl>
-      </section>
+      </details>
 
-      <section aria-labelledby="zones-h">
-        <h3 id="zones-h" className={s.h3}>Зоны и ограничения</h3>
+      <details className={s.disclosure}>
+        <summary>Зоны и ограничения <Badge tone="pending">{b.zones ? `Зон: ${zones.length}, нужна сверка` : 'Не проверены'}</Badge></summary>
         <ZonesList b={b} compact />
         <SourceLinks />
-      </section>
-      <details>
-        <PassportSummary>Паспорт: источники и даты</PassportSummary>
-        <PassportTable b={b} />
       </details>
-      <section aria-labelledby="acc-h">
-        <h3 id="acc-h" className={s.h3}>
-          Точность
-        </h3>
-        {b.is_demo ? (
-          <AccuracyMeter level="mid" hint="У примеров уровень точности задан для демонстрации: откройте отчёт, чтобы увидеть сценарии." />
-        ) : (
-          <>
-            <AccuracyMeter level={b.accuracy.level} hint={accuracyHint(b)} />
-            <DocsLine b={b} />
-          </>
-        )}
+      <section aria-label="Достоверность данных" className={s.accuracy}>
+        <div className={s.accuracyHead}><h3 className={s.h3}>Точность оценки</h3><span>{b.accuracy.level === 'high' ? 'По документам' : 'Предварительная'}</span></div>
+        <AccuracyMeter level={b.is_demo ? 'mid' : b.accuracy.level} compact />
+        {!b.is_demo && <DocsLine b={b} />}
       </section>
+      <Button variant="ghost" size="sm" icon={FileText} onClick={() => setPassportOpen(true)}>Источники и даты</Button>
+      <Modal open={passportOpen} title="Паспорт: источники и даты" size="lg" onClose={() => setPassportOpen(false)}><PassportTable b={b} /></Modal>
     </div>
   );
-}
-
-function accuracyHint(b: BuildingCard) {
-  if (b.accuracy.docs_pending > 0 && b.accuracy.level !== 'high')
-    return 'Документ на проверке, до 2 рабочих дней. После проверки отчёт можно пересчитать бесплатно.';
-  if (b.accuracy.level === 'low')
-    return 'Без документов модель не знает техническое состояние здания. Техобследование поднимет точность до ≈85%.';
-  return undefined;
 }
 
 function DocsLine({ b }: { b: BuildingCard }) {

@@ -23,8 +23,24 @@
 
 .card {
   display: grid;
-  gap: var(--s-8);
+  gap: 16px;
 }
+.card > button { justify-self: start; margin-left: -12px; }
+.keyFacts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 24px; }
+.keyFacts dt { color: var(--ink-2); font-size: 14px; }
+.keyFacts dd { margin-top: 4px; font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
+.metro { display: grid; gap: 4px; font-size: 14px; padding-top: 16px; border-top: 1px solid var(--line); }
+.metro > span { color: var(--ink-2); }
+.metro strong { font-size: 16px; font-weight: 500; }
+.quickTags { display: flex; gap: 8px; flex-wrap: wrap; }
+.disclosure { border-top: 1px solid var(--line); }
+.disclosure summary { cursor: pointer; padding: 14px 0 0; font-weight: 500; font-size: 15px; }
+.disclosure summary > span { margin-left: 8px; color: var(--ink-2); font-size: 13px; font-weight: 400; }
+.disclosure[open] summary { margin-bottom: 12px; }
+.accuracy { padding-top: 16px; border-top: 1px solid var(--line); }
+.accuracyHead { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 8px; }
+.accuracyHead .h3 { margin: 0; }
+.accuracyHead > span { color: var(--ink-2); font-size: 13px; }
 
 .tags {
   display: flex;

@@ -314,3 +314,37 @@ export function assess(b: BuildingCard, level: AccuracyLevel): EngineOutput {
 
 /** Время расчёта, как у серверной заглушки: 3–8 секунд по id здания. */
 export const runMs = (id: number) => 3000 + Math.floor(unit(id, 'delay') * 5000);
+
+export const scenarioFunctions = () => CATALOGUE.map((p) => ({ code: p.code, title: p.title }));
+
+/** Browser counterpart of engine.PreviewVariant for the static demo. */
+export function previewVariant(b: BuildingCard, level: AccuracyLevel, code: string, overrides?: NonNullable<Scenario['assumptions']>, zoningShares?: number[]): Scenario {
+  const p = CATALOGUE.find((x) => x.code === code);
+  if (!p) throw new Error('Выберите функцию из списка.');
+  const sc = build({ b, level }, p);
+  if (zoningShares !== undefined && zoningShares !== null) {
+    const last = p.zoning.length - 1;
+    const common = zoningShares[last]!;
+    if (!Array.isArray(zoningShares) || zoningShares.length !== p.zoning.length ||
+      zoningShares.some((v) => !Number.isFinite(v) || v < 0.01 || v > 1) ||
+      Math.abs(zoningShares.reduce((sum, v) => sum + v, 0) - 1) > 1e-6 || common < 0.05 || common > 0.6)
+      throw new Error('Доли зон — от 1%, в сумме 100%; общие зоны — от 5 до 60%.');
+    sc.zoning = sc.zoning.map((z, i) => ({ ...z, share: zoningShares[i]! }));
+    const rentable = Math.min(1, p.rentable * (1 - common) / (1 - p.zoning[last]![1]));
+    sc.tep.after.area_rentable_m2 = round10(sc.tep.after.area_total_m2 * rentable);
+    sc.tep.after.parking = Math.round(sc.tep.after.area_rentable_m2 / 1000 * p.parkingPer1k);
+  }
+  {
+    const a = { ...(overrides ?? sc.assumptions!) };
+    const valid = (n: number, lo: number, hi: number) => Number.isFinite(n) && n >= lo && n <= hi;
+    if (!valid(a.capex_per_m2_rub, 1000, 10000000) || !valid(a.rent_rub_m2_month, 1, 1000000) || !valid(a.occupancy, 0.01, 1) || !valid(a.noi_share, 0.01, 1))
+      throw new Error('Проверьте параметры: суммы должны быть положительными, доли — от 1 до 100%.');
+    sc.assumptions = a;
+    const capex = sc.tep.after.area_total_m2 * a.capex_per_m2_rub;
+    const revenue = sc.tep.after.area_rentable_m2 * a.rent_rub_m2_month * 12 * a.occupancy;
+    sc.economics.capex_rub = spread(capex, level, roundRub);
+    sc.economics.revenue_year_rub = spread(revenue, level, roundRub);
+    sc.economics.payback_years = spread(capex / (revenue * a.noi_share), level, round01);
+  }
+  return annotateStatic(b, { summary: '', scenarios: [sc], methodology: METHODOLOGY, accuracy_level: level, warnings: [] }).scenarios[0]!;
+}

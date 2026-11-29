@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -81,7 +83,7 @@ func (h *reportsHandler) pdfFile(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, CodeConflict, "Отчёт ещё считается.", nil)
 		return
 	}
-	pdf, err := h.pdf.Cached(r.Context(), reportPDFKey(v.ID), "/print/reports/"+v.ID, v.ID)
+	pdf, err := h.pdf.Cached(r.Context(), reportPDFKey(v), "/print/reports/"+v.ID, v.ID)
 	if err != nil {
 		writeInternal(w, r, err)
 		return
@@ -185,7 +187,7 @@ func (h *reportsHandler) sharedPDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Тот же PDF, что скачивает владелец: один расчёт, одна вёрстка.
-	pdf, err := h.pdf.Cached(r.Context(), reportPDFKey(v.ID), "/print/reports/"+v.ID, v.ID)
+	pdf, err := h.pdf.Cached(r.Context(), reportPDFKey(v), "/print/reports/"+v.ID, v.ID)
 	if err != nil {
 		writeInternal(w, r, err)
 		return
@@ -195,9 +197,18 @@ func (h *reportsHandler) sharedPDF(w http.ResponseWriter, r *http.Request) {
 
 // pdfLayout versions cached PDFs: bump it when the report layout changes so
 // files printed with the old layout are not served again.
-const pdfLayout = 4
+const pdfLayout = 8
 
-func reportPDFKey(id string) string { return fmt.Sprintf("pdf/report-%s-v%d.pdf", id, pdfLayout) }
+func reportPDFKey(v reports.View) string {
+	ids := ""
+	for _, variant := range v.Variants {
+		ids += variant.ID.String()
+	}
+	dossier, _ := json.Marshal(v.Dossier)
+	ids += string(dossier) + v.InformationAsOf
+	hash := sha256.Sum256([]byte(ids))
+	return fmt.Sprintf("pdf/report-%s-v%d-%x.pdf", v.ID, pdfLayout, hash[:8])
+}
 
 func writePDF(w http.ResponseWriter, pdf []byte, address string) {
 	w.Header().Set("Content-Type", "application/pdf")

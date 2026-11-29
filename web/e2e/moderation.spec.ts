@@ -24,6 +24,7 @@ test('техобследование повышает точность, новы
   await user.locator('input[type=file]').setInputFiles('e2e/fixtures/techzaklyuchenie.pdf');
   await user.getByLabel('Тип документа').selectOption('survey');
   await user.getByLabel('Дата документа').fill('2024-03-14');
+  await user.getByRole('checkbox', { name: /Подтверждаю, что я собственник/ }).check();
   await user.getByRole('button', { name: 'Отправить на проверку' }).click();
   await expect(user.getByText('Документ отправлен на проверку')).toBeVisible();
   await expect(user.getByRole('cell', { name: /На проверке/ })).toBeVisible();

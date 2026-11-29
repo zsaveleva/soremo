@@ -136,7 +136,10 @@ export function ReportPage() {
         // В демо без сервера PDF собирает печать браузера: печатная вёрстка та же, что у серверного PDF.
         onDownload={IS_STATIC ? () => window.print() : pdf.download}
         downloading={pdf.pending}
-        actions={!IS_STATIC && data.can_share ? <ShareReport report={data} /> : undefined}
+        actions={data.can_share ? <>
+          <ButtonLink to={`/reports/${data.id}/workshop`}>Проверить свою идею</ButtonLink>
+          {!IS_STATIC && <ShareReport report={data} />}
+        </> : undefined}
       />
     </>
   );
