@@ -68,6 +68,7 @@ export function CheckoutPage() {
         <p className={s.lead}>
           Пакет на {formatObjects(pkg.objects_limit)}, {formatMonths(pkg.months)}. Доступ откроется сразу после оплаты.
         </p>
+        <p className={s.lead}>Оплачивается базовый пакет моделирования. Получение официальных документов и сведений о сетях согласуется отдельно по запросу и в эту сумму не входит.</p>
         <form className={s.form} onSubmit={onSubmit} noValidate>
           <Field label="Номер карты" error={errors.number?.message}>
             {(p) => (

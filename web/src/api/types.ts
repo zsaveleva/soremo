@@ -130,6 +130,9 @@ export type EngineOutput = {
 };
 
 export type ReportShare = { token: string; shared_at: string };
+export type ScenarioAssumptions = NonNullable<Scenario['assumptions']>;
+export type ScenarioFunction = { code: string; title: string };
+export type ScenarioVariant = { id: string; name: string; scenario: Scenario; engine_version: string; created_at: string };
 
 export type ReportStatus = 'queued' | 'running' | 'ready' | 'failed';
 
@@ -147,6 +150,10 @@ export type Report = {
   /** Открытая ссылка на отчёт; приходит только владельцу. */
   share?: ReportShare;
   can_share?: boolean;
+  variants?: ScenarioVariant[];
+  dossier?: DossierDocument[];
+  information_as_of?: string;
+  information_request?: InformationRequest;
 };
 
 export type DemoBuilding = { id: number; address: string; name: string | null; center: [number, number] };
@@ -165,7 +172,11 @@ export type MyReport = {
   versions: number;
 };
 
-export type DocKind = 'survey' | 'expertise' | 'other';
+export type DocKind = 'survey' | 'expertise' | 'other' | 'urban_plan' | 'cadastral_plan' | 'technical_passport' | 'engineering_survey' | 'network_tu' | 'network_contract';
+export type UtilityResource = 'electricity' | 'gas' | 'water' | 'heat';
+export type DocumentDetails = { issuer?: string; valid_until?: string; provider_role?: 'owner' | 'representative'; resource?: UtilityResource; capacity?: string };
+export type DossierDocument = { id?: string; file_name?: string; mime?: string; kind: DocKind; issued_on: string; details: DocumentDetails; own: boolean };
+export type InformationRequest = { items: string[]; created_at: string };
 export type ReviewStatus = 'pending' | 'accepted' | 'rejected';
 
 export type Doc = {
@@ -180,6 +191,7 @@ export type Doc = {
   status: ReviewStatus;
   review_comment: string | null;
   created_at: string;
+  details?: DocumentDetails;
 };
 
 export type ObjectRequest = {

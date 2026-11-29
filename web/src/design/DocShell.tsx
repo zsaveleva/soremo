@@ -47,9 +47,9 @@ export function DocShell({ nav, navLabel, children }: { nav?: DocNavItem[]; navL
   );
 }
 
-export function DocSection({ id, title, children, lead }: { id: string; title: string; lead?: ReactNode; children: ReactNode }) {
+export function DocSection({ id, title, children, lead, hidden }: { id: string; title: string; lead?: ReactNode; children: ReactNode; hidden?: boolean }) {
   return (
-    <section id={id} className={s.section} aria-labelledby={`${id}-h`}>
+    <section id={id} hidden={hidden} className={s.section} aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`} className={s.h2}>
         {title}
       </h2>

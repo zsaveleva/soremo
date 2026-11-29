@@ -98,6 +98,7 @@ type Upload struct {
 	IssuedOn   time.Time
 	FileName   string
 	Data       []byte
+	Details    store.DocumentDetails
 }
 
 func (s *Service) Upload(ctx context.Context, u Upload) (store.Document, error) {
@@ -112,10 +113,19 @@ func (s *Service) Upload(ctx context.Context, u Upload) (store.Document, error) 
 	if err := s.blobs.Put(ctx, key, bytes.NewReader(u.Data), int64(len(u.Data)), mime); err != nil {
 		return store.Document{}, err
 	}
-	d, err := s.q.CreateDocument(ctx, store.CreateDocumentParams{
-		BuildingID: u.BuildingID, UserID: u.UserID, Kind: u.Kind,
-		IssuedOn: pgtype.Date{Time: u.IssuedOn, Valid: true}, FileKey: key,
-		FileName: SafeName(u.FileName, mime), Mime: mime, Size: int64(len(u.Data)),
+	var d store.Document
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		d, err = q.CreateDocument(ctx, store.CreateDocumentParams{
+			BuildingID: u.BuildingID, UserID: u.UserID, Kind: u.Kind,
+			IssuedOn: pgtype.Date{Time: u.IssuedOn, Valid: true}, FileKey: key,
+			FileName: SafeName(u.FileName, mime), Mime: mime, Size: int64(len(u.Data)),
+		})
+		if err != nil {
+			return err
+		}
+		return q.SaveDocumentDetails(ctx, d.ID, u.Details)
 	})
 	if err != nil {
 		_ = s.blobs.Delete(ctx, key)
@@ -137,9 +147,15 @@ func (s *Service) Open(ctx context.Context, id uuid.UUID) (store.GetDocumentRow,
 
 // Название документа и согласованные формы глагола: «обследование принято», «экспертиза принята».
 var kindName = map[string][3]string{
-	"survey":    {"Техническое обследование", "принято", "отклонено"},
-	"expertise": {"Экспертиза", "принята", "отклонена"},
-	"other":     {"Документ", "принят", "отклонён"},
+	"survey":             {"Техническое обследование", "принято", "отклонено"},
+	"expertise":          {"Экспертиза", "принята", "отклонена"},
+	"other":              {"Документ", "принят", "отклонён"},
+	"urban_plan":         {"Градостроительный план", "принят", "отклонён"},
+	"cadastral_plan":     {"Кадастровый план", "принят", "отклонён"},
+	"technical_passport": {"Технический паспорт", "принят", "отклонён"},
+	"engineering_survey": {"Результаты инженерных изысканий", "приняты", "отклонены"},
+	"network_tu":         {"Технические условия подключения", "приняты", "отклонены"},
+	"network_contract":   {"Договор технологического присоединения", "принят", "отклонён"},
 }
 
 // Review applies the moderator's decision and notifies the uploader.
@@ -171,7 +187,7 @@ func (s *Service) Review(ctx context.Context, id, reviewer uuid.UUID, accepted b
 			if err != nil {
 				return err
 			}
-			level := map[engine.AccuracyLevel]string{engine.AccuracyMid: "≈60%", engine.AccuracyHigh: "≈85%"}[engine.AccuracyFor(st.AcceptedKinds)]
+			level := map[engine.AccuracyLevel]string{engine.AccuracyLow: "≈30%", engine.AccuracyMid: "≈60%", engine.AccuracyHigh: "≈85%"}[engine.AccuracyFor(st.AcceptedKinds)]
 			k := kindName[d.Kind]
 			text = fmt.Sprintf("%s по адресу %s %s. Точность отчёта — %s, пересчёт бесплатный.", k[0], b.Address, k[1], level)
 			if r, err := q.LatestReportForBuilding(ctx, store.LatestReportForBuildingParams{UserID: d.UserID, BuildingID: d.BuildingID}); err == nil {

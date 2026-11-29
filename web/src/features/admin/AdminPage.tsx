@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, getAccessToken } from '../../api/client';
-import type { BuildingFunction, DocKind, ReviewStatus } from '../../api/types';
+import type { BuildingFunction, DocKind, ReviewStatus, DocumentDetails } from '../../api/types';
 import { TopBar } from '../../app/TopBar';
 import { Badge, Button, Field, Modal, Select, SkeletonText, Table, Tabs, Textarea, useToast } from '../../design/components';
 import { formatArea, formatBytes, formatDateShort, formatMonths, formatObjects, formatRub } from '../../lib/format';
 import { DOC_KIND_LABEL, FUNCTION_LABEL, REVIEW_LABEL, REVIEW_TONE } from '../../lib/labels';
+import { RESOURCES } from '../information/catalogue';
 import { useSession } from '../auth/session';
 import s from './AdminPage.module.css';
 
@@ -26,6 +27,7 @@ type AdminDoc = {
   created_at: string;
   user_email: string;
   user_company: string | null;
+  details?: DocumentDetails;
 };
 
 type AdminRequest = {
@@ -319,6 +321,10 @@ function ReviewModal({ review, onClose }: { review: Review; onClose: () => void 
               <div><dt>Объект</dt><dd><a href={`/map?b=${d.building_id}`} target="_blank" rel="noreferrer">{d.address}</a></dd></div>
               <div><dt>Тип</dt><dd>{DOC_KIND_LABEL[d.kind]} от {formatDateShort(d.issued_on)}</dd></div>
               <div><dt>Файл</dt><dd>{d.mime}, {formatBytes(d.size)}</dd></div>
+              {d.details?.issuer && <div><dt>Кем выдан</dt><dd>{d.details.issuer}</dd></div>}
+              {d.details?.provider_role && <div><dt>Предоставил (со слов пользователя)</dt><dd>{d.details.provider_role === 'owner' ? 'Собственник' : 'Представитель'}</dd></div>}
+              {d.details?.valid_until && <div><dt>Действует до</dt><dd>{formatDateShort(d.details.valid_until)}</dd></div>}
+              {d.details?.resource && <div><dt>Инженерная сеть</dt><dd>{RESOURCES[d.details.resource].title}{d.details.capacity ? ` · ${d.details.capacity}` : ''}</dd></div>}
               <div><dt>Пользователь</dt><dd>{d.user_email}{d.user_company ? `, ${d.user_company}` : ''}</dd></div>
             </>
           )}

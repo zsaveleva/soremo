@@ -3,8 +3,9 @@ import { annotateStatic } from './staticAnalysis';
 // данных public/data, подготовленных scripts/build-static-data.mjs. Логика
 // повторяет бэкенд — фильтры, bbox, кластеры по сетке, поиск по словам.
 import { ApiError } from './client';
-import type { AccuracyLevel, BuildingCard, Report } from './types';
-import { ENGINE_VERSION, assess, runMs } from './staticEngine';
+import type { AccuracyLevel, BuildingCard, Report, ScenarioAssumptions, ScenarioVariant, InformationRequest } from './types';
+import { INFORMATION } from '../features/information/catalogue';
+import { ENGINE_VERSION, assess, runMs, previewVariant, scenarioFunctions } from './staticEngine';
 
 export const IS_STATIC = import.meta.env.VITE_STATIC === '1';
 
@@ -18,7 +19,7 @@ const UNAVAILABLE =
 
 // ---- состояние демо-пользователя в localStorage ----
 
-type StoredReport = { id: string; building_id: number; level: AccuracyLevel; created_at: number };
+type StoredReport = { id: string; building_id: number; level: AccuracyLevel; created_at: number; variants?: ScenarioVariant[]; information_request?: InformationRequest };
 type State = {
   session: boolean;
   access: { id: string; package_id: number; objects_limit: number | null; objects_used: number; starts_at: string; ends_at: string; months: number } | null;
@@ -233,6 +234,47 @@ export async function staticApi(path: string, method: string, json?: unknown): P
   const p = url.pathname;
   const body = (json ?? {}) as Record<string, unknown>;
 
+  if (p === '/scenario-functions' && method === 'GET') return scenarioFunctions();
+  const infoPath = p.match(/^\/reports\/([\w-]+)\/information-request$/);
+  if (infoPath && (method === 'POST' || method === 'DELETE')) {
+    const st = requireSession();
+    const report = st.reports.find((x) => x.id === infoPath[1]);
+    if (!report) throw new ApiError(404, 'not_found', 'Отчёт не найден.');
+    if (reportStatus(report) !== 'ready') throw new ApiError(409, 'conflict', 'Дождитесь готовности отчёта.');
+    if (method === 'DELETE') { delete report.information_request; write(st); return undefined; }
+    const items = body.items;
+    if (!Array.isArray(items) || !items.length || items.length > INFORMATION.length || new Set(items).size !== items.length || items.some((v) => !INFORMATION.some((i) => i.id === v)))
+      throw new ApiError(422, 'validation_failed', 'Выберите сведения из каталога без повторов.');
+    report.information_request = { items, created_at: new Date().toISOString() };
+    write(st);
+    return report.information_request;
+  }
+  const variantPath = p.match(/^\/reports\/([\w-]+)\/variants(?:\/(preview|[\w-]+))?$/);
+  if (variantPath && (method === 'POST' || method === 'DELETE')) {
+    const st = requireSession();
+    const stored = st.reports.find((x) => x.id === variantPath[1]);
+    if (!stored) throw new ApiError(404, 'not_found', 'Отчёт не найден.');
+    if (reportStatus(stored) !== 'ready') throw new ApiError(409, 'conflict', 'Дождитесь готовности отчёта.');
+    if (method === 'DELETE') {
+      if (!stored.variants?.some((x) => x.id === variantPath[2])) throw new ApiError(404, 'not_found', 'Вариант не найден.');
+      stored.variants = stored.variants.filter((x) => x.id !== variantPath[2]);
+      write(st);
+      return undefined;
+    }
+    const b = (await buildings()).find((x) => x.id === stored.building_id)!;
+    let scenario;
+    try { scenario = previewVariant(b, stored.level, String(body.function_code ?? ''), body.assumptions as ScenarioAssumptions | undefined, body.zoning_shares as number[] | undefined); }
+    catch (e) { throw new ApiError(422, 'validation_failed', (e as Error).message); }
+    if (variantPath[2] === 'preview') return scenario;
+    const name = String(body.name ?? '').trim();
+    if (!name || Array.from(name).length > 80 || /[\u0000-\u001f\u007f]/.test(name)) throw new ApiError(422, 'validation_failed', 'Название — от 1 до 80 символов.');
+    if ((stored.variants?.length ?? 0) >= 20) throw new ApiError(409, 'conflict', 'У отчёта уже 20 вариантов. Удалите ненужный.');
+    const variant: ScenarioVariant = { id: crypto.randomUUID(), name, scenario, engine_version: 'what-if-mock-browser-1.1', created_at: new Date().toISOString() };
+    stored.variants = [...(stored.variants ?? []), variant];
+    write(st);
+    return variant;
+  }
+
   // ---- сессия, доступ, оплата, моделирование ----
   if (method === 'POST') {
     if (p === '/auth/login') {
@@ -337,6 +379,7 @@ export async function staticApi(path: string, method: string, json?: unknown): P
       const status = reportStatus(r);
       return {
         id: r.id, kind: 'user', status, accuracy_level: r.level, engine_version: ENGINE_VERSION,
+        can_share: status === 'ready', variants: r.variants ?? [], dossier: [], information_as_of: new Date().toISOString().slice(0,10), information_request: r.information_request,
         created_at: new Date(r.created_at).toISOString(),
         finished_at: status === 'ready' ? new Date(r.created_at + QUEUE_MS + runMs(b.id)).toISOString() : null,
         refined: r.level !== 'low',

@@ -23,19 +23,20 @@ type documentsHandler struct {
 }
 
 type docJSON struct {
-	ID            uuid.UUID `json:"id"`
-	BuildingID    int64     `json:"building_id"`
-	Address       string    `json:"address"`
-	Kind          string    `json:"kind"`
-	IssuedOn      string    `json:"issued_on"`
-	FileName      string    `json:"file_name"`
-	Mime          string    `json:"mime"`
-	Size          int64     `json:"size"`
-	Status        string    `json:"status"`
-	ReviewComment *string   `json:"review_comment"`
-	CreatedAt     time.Time `json:"created_at"`
-	UserEmail     string    `json:"user_email,omitempty"`
-	UserCompany   *string   `json:"user_company,omitempty"`
+	ID            uuid.UUID             `json:"id"`
+	BuildingID    int64                 `json:"building_id"`
+	Address       string                `json:"address"`
+	Kind          string                `json:"kind"`
+	IssuedOn      string                `json:"issued_on"`
+	FileName      string                `json:"file_name"`
+	Mime          string                `json:"mime"`
+	Size          int64                 `json:"size"`
+	Status        string                `json:"status"`
+	ReviewComment *string               `json:"review_comment"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UserEmail     string                `json:"user_email,omitempty"`
+	UserCompany   *string               `json:"user_company,omitempty"`
+	Details       store.DocumentDetails `json:"details"`
 }
 
 func docOf(d store.Document, address string) docJSON {
@@ -71,12 +72,16 @@ func (h *documentsHandler) upload(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = r.MultipartForm.RemoveAll() }()
 	fields := map[string]string{}
 	kind := r.FormValue("kind")
-	if kind != "survey" && kind != "expertise" && kind != "other" {
+	if !documents.ValidKind(kind) {
 		fields["kind"] = "Выберите тип документа"
 	}
 	issued, err := time.Parse("2006-01-02", r.FormValue("issued_on"))
 	if err != nil || issued.After(time.Now()) || issued.Year() < 1950 {
 		fields["issued_on"] = "Укажите дату документа — не позже сегодняшней"
+	}
+	details := store.DocumentDetails{Issuer: r.FormValue("issuer"), ValidUntil: r.FormValue("valid_until"), ProviderRole: r.FormValue("provider_role"), Resource: r.FormValue("resource"), Capacity: r.FormValue("capacity")}
+	for k, v := range documents.ValidateDetails(details, kind, issued) {
+		fields[k] = v
 	}
 	file, hdr, err := r.FormFile("file")
 	if err != nil {
@@ -93,7 +98,7 @@ func (h *documentsHandler) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, _ := principal(r)
-	d, err := h.svc.Upload(r.Context(), documents.Upload{BuildingID: bid, UserID: p.UserID, Kind: kind, IssuedOn: issued, FileName: hdr.Filename, Data: data})
+	d, err := h.svc.Upload(r.Context(), documents.Upload{BuildingID: bid, UserID: p.UserID, Kind: kind, IssuedOn: issued, FileName: hdr.Filename, Data: data, Details: details})
 	switch {
 	case errors.Is(err, documents.ErrTooLarge):
 		writeError(w, http.StatusRequestEntityTooLarge, "file_too_large", "Файл больше 50 МБ.", map[string]string{"file": "Файл больше 50 МБ — сожмите или разделите на части"})
@@ -103,7 +108,9 @@ func (h *documentsHandler) upload(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
-		writeJSON(w, http.StatusCreated, docOf(d, card.Address))
+		j := docOf(d, card.Address)
+		j.Details = details
+		writeJSON(w, http.StatusCreated, j)
 	}
 }
 
@@ -125,6 +132,12 @@ func (h *documentsHandler) forBuilding(w http.ResponseWriter, r *http.Request) {
 			Mime: d.Mime, Size: d.Size, Status: d.Status, ReviewComment: d.ReviewComment, CreatedAt: d.CreatedAt}, d.Address)
 		if d.UserID != p.UserID {
 			j.FileName = "Документ другого пользователя" // чужие принятые документы видны только как факт
+		} else {
+			j.Details, err = h.q.DocumentDetails(r.Context(), d.ID)
+			if err != nil {
+				writeInternal(w, r, err)
+				return
+			}
 		}
 		out = append(out, j)
 	}

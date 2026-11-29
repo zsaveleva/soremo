@@ -51,6 +51,11 @@ func (h *adminHandler) listDocuments(w http.ResponseWriter, r *http.Request) {
 			Mime: d.Mime, Size: d.Size, Status: d.Status, ReviewComment: d.ReviewComment, CreatedAt: d.CreatedAt}, d.Address)
 		j.UserEmail = d.Email
 		j.UserCompany = textOrNil(d.CompanyName)
+		j.Details, err = h.q.DocumentDetails(r.Context(), d.ID)
+		if err != nil {
+			writeInternal(w, r, err)
+			return
+		}
 		out = append(out, j)
 	}
 	writeJSON(w, http.StatusOK, out)

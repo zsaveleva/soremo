@@ -146,7 +146,7 @@ LIMIT 8;
 -- name: DocumentStatsForBuilding :one
 SELECT count(*) FILTER (WHERE status = 'pending')::int AS pending,
        count(*) FILTER (WHERE status = 'accepted')::int AS accepted,
-       coalesce(array_agg(DISTINCT kind) FILTER (WHERE status = 'accepted'), '{}')::text[] AS accepted_kinds,
+       coalesce(array_agg(DISTINCT kind) FILTER (WHERE status = 'accepted' AND issued_on >= CURRENT_DATE - interval '5 years' AND NOT EXISTS (SELECT 1 FROM document_details x WHERE x.document_id=documents.id AND nullif(x.details->>'valid_until','')::date < CURRENT_DATE)), '{}')::text[] AS accepted_kinds,
        max(issued_on) FILTER (WHERE status = 'accepted')::date AS latest_accepted_on
 FROM documents WHERE building_id = $1;
 

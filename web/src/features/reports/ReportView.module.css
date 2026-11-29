@@ -3,6 +3,36 @@
   /* minmax(0, …): широкая таблица прокручивается внутри себя, а не раздвигает страницу. */
   grid-template-columns: minmax(0, 1fr);
 }
+.reportTabs :global([role='tablist']) { position: sticky; top: 56px; z-index: 5; background: var(--paper); }
+.reportTabs section { scroll-margin-top: 128px; }
+.reportTabs :global([role='tabpanel']) > section:not([hidden]) { padding-top: 0; }
+.reportTabs :global([role='tabpanel']) > section:not([hidden]) ~ section:not([hidden]) { padding-top: 28px; margin-top: 28px; border-top: 1px solid var(--line); }
+.recommendation { display: flex; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; }
+.recommendation > span:first-child { font-size: 14px; color: var(--ink-2); }
+.recommendation h3 { flex-basis: 100%; font-size: 24px; font-weight: 500; line-height: 1.3; margin: 4px 0; }
+.overviewLinks { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 28px 0; }
+.overviewLinks button { text-align: left; display: grid; align-content: start; gap: 8px; padding: 16px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; border-radius: 4px; }
+.overviewLinks button:hover { border-color: var(--ink); }
+.overviewLinks span { color: var(--ink-2); font-size: 13px; }
+.overviewLinks strong { font-size: 17px; font-weight: 500; }
+.disclosure { border-top: 1px solid var(--line); margin-top: 12px; }
+.disclosure > summary { padding: 14px 0; cursor: pointer; font-size: 14px; font-weight: 500; }
+.disclosure > summary > span { font-weight: 400; color: var(--ink-2); margin-left: 8px; }
+.disclosure > p { padding: 0 0 12px; }
+.riskDetail { width: 100%; }
+.riskDetail summary { display: flex; align-items: center; gap: 16px; justify-content: space-between; cursor: pointer; font-size: 15px; }
+.riskDetail strong { font-size: 20px; font-weight: 500; white-space: nowrap; }
+.riskDetail p { margin-top: 12px; font-size: 14px; color: var(--ink-2); }
+.scenarioDetails > summary { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; list-style: none; cursor: pointer; }
+.scenarioDetails > summary::-webkit-details-marker { display: none; }
+.scenarioDetails .scHead { flex-basis: 100%; }
+.scenarioStats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; width: 100%; }
+.scenarioStats dt { font-size: 13px; color: var(--ink-2); }
+.scenarioStats dd { font-size: 17px; font-weight: 500; margin-top: 4px; }
+.scenarioHint { font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.scenarioHint::after { content: ' +'; text-decoration: none; }
+.scenarioDetails[open] .scenarioHint::after { content: ' −'; }
+.scenarioBody { padding-top: 20px; margin-top: 20px; border-top: 1px solid var(--line); }
 
 .passport { margin-top: var(--s-6); }
 .headActions { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
@@ -21,7 +51,7 @@
 .evidence h4 span { margin-left: 8px; color: var(--ink-2); font-weight: 400; }
 .evidence ul { list-style: none; padding: 0; display: grid; gap: 8px; font-size: var(--fs-13); }
 .technicalRisks { list-style: none; padding: 0; border-top: 1px solid var(--line-strong); }
-.technicalRisks li { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: var(--s-8); padding: var(--s-6) 0; border-bottom: 1px solid var(--line); }
+.technicalRisks li { display: block; padding: 16px 0; border-bottom: 1px solid var(--line); }
 .technicalBody h3 { font-size: var(--fs-15); font-weight: 500; }
 .technicalBody p { color: var(--ink-2); font-size: 14px; margin-top: 6px; max-width: 640px; }
 .reserve { text-align: right; display: grid; align-content: start; gap: 4px; }
@@ -36,8 +66,8 @@
 .head {
   display: grid;
   gap: var(--s-3);
-  padding-bottom: var(--s-8);
-  margin-bottom: var(--s-4);
+  padding-bottom: 20px;
+  margin-bottom: 4px;
   border-bottom: 1px solid var(--ink);
 }
 
@@ -66,17 +96,19 @@
 
 .headRow {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: space-between;
   gap: var(--s-6);
   margin-top: var(--s-3);
 }
 
 .meter {
-  flex: 1 1 380px;
-  max-width: 520px;
+  flex: 0 0 210px;
+  max-width: 210px;
 }
+.headActions { margin-left: auto; }
+.headActions > a, .headActions > button { min-height: 36px; padding-inline: 12px; font-size: 14px; }
 
 .summary {
   font-size: var(--fs-17);
@@ -88,7 +120,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s-6);
-  margin-top: var(--s-8);
+  margin-top: 20px;
   padding-top: var(--s-4);
   border-top: 1px solid var(--line);
 }
@@ -293,14 +325,24 @@
 }
 
 @media (max-width: 720px) {
+  .headRow { flex-wrap: wrap; gap: 16px; }
+  .meter { flex-basis: 100%; }
   .title {
     font-size: var(--fs-26);
   }
 
   .keyNums {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--s-4);
   }
+  .keyNums > div:last-child { grid-column: 1 / -1; }
+  .recommendation h3 { font-size: 20px; }
+  .overviewLinks { grid-template-columns: minmax(0,1fr); gap: 8px; margin: 24px 0; }
+  .overviewLinks button { grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; padding: 12px 16px; }
+  .overviewLinks strong { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .overviewLinks span:last-child { grid-column: 1; }
+  .scenarioStats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .scenarioStats div:last-child { grid-column: 1 / -1; }
 
   .keyNums dd {
     font-size: var(--fs-20);
@@ -323,6 +365,12 @@
 /* Печать и PDF: тот же документ без навигации, разрывы перед сценариями. */
 @page { size: A4; margin: 14mm 16mm 16mm; }
 @media print {
+  .reportTabs :global([role='tablist']), .overviewLinks, .scenarioHint { display: none; }
+  .reportTabs :global([role='tabpanel']) { padding: 0; }
+  .report section[hidden] { display: block !important; }
+  .reportTabs :global([role='tabpanel']) > section { padding-top: 24px !important; margin-top: 0 !important; }
+  .scenarioDetails > summary { break-inside: avoid; }
+  .disclosure > summary { font-size: 13px; }
   .twoCol, .zoning, .technicalSection, .tepTable { break-inside: avoid; }
   .report { display: block; font-size: 13px; }
   .summary { font-size: 15px; }
