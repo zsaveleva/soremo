@@ -28,10 +28,17 @@ export function PrintPage({ kind }: { kind: 'user' | 'demo' }) {
 
   useEffect(() => {
     document.documentElement.dataset.print = '1';
+    return () => { delete document.documentElement.dataset.print; delete document.body.dataset.printReady; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    delete document.body.dataset.printReady;
     if (!data) return;
     void document.fonts.ready.then(() => {
-      document.body.dataset.printReady = '1';
+      if (active) document.body.dataset.printReady = '1';
     });
+    return () => { active = false; };
   }, [data]);
 
   if (error) return <p>Отчёт недоступен для печати.</p>;

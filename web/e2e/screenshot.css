@@ -1,0 +1,4 @@
+header:has(nav[aria-label='Основная навигация']),
+[role='tablist'] {
+  visibility: hidden !important;
+}

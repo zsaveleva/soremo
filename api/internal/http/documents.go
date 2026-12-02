@@ -40,8 +40,11 @@ type docJSON struct {
 }
 
 func docOf(d store.Document, address string) docJSON {
-	j := docJSON{ID: d.ID, BuildingID: d.BuildingID, Address: address, Kind: d.Kind, IssuedOn: d.IssuedOn.Time.Format("2006-01-02"),
+	j := docJSON{ID: d.ID, BuildingID: d.BuildingID, Address: address, Kind: d.Kind,
 		FileName: d.FileName, Mime: d.Mime, Size: d.Size, Status: d.Status, CreatedAt: d.CreatedAt.Time}
+	if d.IssuedOn.Valid {
+		j.IssuedOn = d.IssuedOn.Time.Format(time.DateOnly)
+	}
 	if d.ReviewComment.Valid {
 		j.ReviewComment = &d.ReviewComment.String
 	}
@@ -75,11 +78,15 @@ func (h *documentsHandler) upload(w http.ResponseWriter, r *http.Request) {
 	if !documents.ValidKind(kind) {
 		fields["kind"] = "Выберите тип документа"
 	}
-	issued, err := time.Parse("2006-01-02", r.FormValue("issued_on"))
-	if err != nil || issued.After(time.Now()) || issued.Year() < 1950 {
-		fields["issued_on"] = "Укажите дату документа — не позже сегодняшней"
+	var issued time.Time
+	if r.FormValue("date_unknown") != "true" || r.FormValue("issued_on") != "" {
+		issued, err = time.Parse(time.DateOnly, r.FormValue("issued_on"))
+		if err != nil || issued.After(time.Now()) || issued.Year() < 1800 {
+			fields["issued_on"] = "Укажите дату документа или отметьте, что она неизвестна"
+		}
 	}
 	details := store.DocumentDetails{Issuer: r.FormValue("issuer"), ValidUntil: r.FormValue("valid_until"), ProviderRole: r.FormValue("provider_role"), Resource: r.FormValue("resource"), Capacity: r.FormValue("capacity")}
+	details.SourceForm = r.FormValue("source_form")
 	for k, v := range documents.ValidateDetails(details, kind, issued) {
 		fields[k] = v
 	}

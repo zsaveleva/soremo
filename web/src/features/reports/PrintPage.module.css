@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  padding: 0 0 var(--s-6);
+  padding: 0 0 16px;
 }
 
 .word {
@@ -19,11 +19,6 @@
   margin-left: auto;
   font-size: var(--fs-13);
   color: var(--ink-2);
-}
-
-@page {
-  size: A4;
-  margin: 14mm 16mm 16mm;
 }
 
 @media print {

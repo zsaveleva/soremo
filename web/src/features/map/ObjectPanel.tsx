@@ -70,6 +70,7 @@ function ObjectCard({ b }: { b: BuildingCard }) {
       <div className={s.metro}><span>Ближайшее метро</span><strong>{context[0]?.value}</strong></div>
       <div className={s.quickTags}><Badge tone="neutral">ПЗЗ: {b.pzz_zone}</Badge>{b.is_okn && <Badge tone="pending">Объект культурного наследия</Badge>}</div>
 
+      <div className={s.sections}>
       <details className={s.disclosure}>
         <summary>Характеристики здания</summary>
         <dl className={s.facts}>
@@ -102,6 +103,7 @@ function ObjectCard({ b }: { b: BuildingCard }) {
         <ZonesList b={b} compact />
         <SourceLinks />
       </details>
+      </div>
       <section aria-label="Достоверность данных" className={s.accuracy}>
         <div className={s.accuracyHead}><h3 className={s.h3}>Точность оценки</h3><span>{b.accuracy.level === 'high' ? 'По документам' : 'Предварительная'}</span></div>
         <AccuracyMeter level={b.is_demo ? 'mid' : b.accuracy.level} compact />

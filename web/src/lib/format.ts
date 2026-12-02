@@ -108,7 +108,8 @@ export function formatDate(d: string | Date) {
 }
 
 export function formatDateShort(d: string | Date) {
-  return dateShortFmt.format(new Date(d));
+  const date = new Date(d);
+  return Number.isFinite(date.getTime()) ? dateShortFmt.format(date) : 'Дата неизвестна';
 }
 
 export function formatObjects(n: number | null) {

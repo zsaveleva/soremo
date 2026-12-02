@@ -21,6 +21,7 @@ import (
 
 	"github.com/soremo/city/api/internal/config"
 	"github.com/soremo/city/api/internal/engine"
+	"github.com/soremo/city/api/internal/reports"
 	"github.com/soremo/city/api/internal/store"
 )
 
@@ -202,7 +203,7 @@ func seedDemoReports(ctx context.Context, q *store.Queries, dir string) error {
 		}
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		var out struct {
-			engine.EngineOutput
+			reports.DemoPayload
 			BuildingSlug  string `json:"building_slug"`
 			EngineVersion string `json:"engine_version"`
 		}
@@ -217,7 +218,7 @@ func seedDemoReports(ctx context.Context, q *store.Queries, dir string) error {
 		if err != nil {
 			return fmt.Errorf("%s: building %q: %w", f, meta.BuildingSlug, err)
 		}
-		result, err := json.Marshal(out.EngineOutput)
+		result, err := json.Marshal(out.DemoPayload)
 		if err != nil {
 			return err
 		}

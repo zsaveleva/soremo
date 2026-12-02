@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: ['report-features.spec.ts', 'information-dossier.spec.ts'],
+  testMatch: ['report-features.spec.ts', 'information-dossier.spec.ts', 'report-layout.spec.ts'],
   timeout: 30_000,
   expect: { timeout: 10_000 },
   use: {

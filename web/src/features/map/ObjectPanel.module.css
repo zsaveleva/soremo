@@ -34,9 +34,10 @@
 .metro strong { font-size: 16px; font-weight: 500; }
 .quickTags { display: flex; gap: 8px; flex-wrap: wrap; }
 .disclosure { border-top: 1px solid var(--line); }
-.disclosure summary { cursor: pointer; padding: 14px 0 0; font-weight: 500; font-size: 15px; }
-.disclosure summary > span { margin-left: 8px; color: var(--ink-2); font-size: 13px; font-weight: 400; }
-.disclosure[open] summary { margin-bottom: 12px; }
+.sections { display: grid; }
+.disclosure summary { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; cursor: pointer; padding: 14px 0; font-weight: 500; font-size: 15px; }
+.disclosure summary > span { color: var(--ink-2); font-size: 13px; font-weight: 400; }
+.disclosure[open] { padding-bottom: 16px; }
 .accuracy { padding-top: 16px; border-top: 1px solid var(--line); }
 .accuracyHead { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 8px; }
 .accuracyHead .h3 { margin: 0; }
@@ -46,7 +47,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-2);
-  margin-bottom: calc(-1 * var(--s-4));
 }
 
 .h3 {
@@ -61,9 +61,10 @@
 
 .fact {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--s-4);
-  padding: 7px 0;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: var(--s-3);
+  padding: 10px 0;
+  align-items: baseline;
   border-bottom: 1px solid var(--line);
   font-size: 14px;
 }
@@ -74,7 +75,8 @@
 
 .fact dd {
   text-align: right;
-  max-width: 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .context {

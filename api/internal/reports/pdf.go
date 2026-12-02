@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 
@@ -80,6 +81,10 @@ func (p *PDFRenderer) render(ctx context.Context, path, reportID string) ([]byte
 	var pdf []byte
 	err := chromedp.Run(cctx,
 		chromedp.EmulateViewport(1200, 1600),
+		// A long-lived remote browser may cache the SPA shell across deploys.
+		// PDF cache versions must print the current report template.
+		network.Enable(),
+		network.SetCacheDisabled(true),
 		chromedp.Navigate(url),
 		// Страница ставит data-print-ready, когда отчёт и шрифты загружены.
 		chromedp.WaitReady(`body[data-print-ready="1"]`, chromedp.ByQuery),

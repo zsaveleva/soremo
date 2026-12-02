@@ -95,6 +95,7 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
               <Badge tone="draft">Черновик без документов</Badge>
             )}
             <span>Отчёт от {formatDate(report.finished_at ?? report.created_at)}</span>
+            {report.mock_data && <Badge tone="neutral">Полный комплект мок-данных</Badge>}
           </div>
           <h1 className={s.title}>{b.address}</h1>
           <p className={s.sub}>
@@ -155,6 +156,15 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
           )}
         </DocSection>
 
+        {!!r.tech_risks?.length && <DocSection hidden={hidden('overview')} id="technical" title="Риски техсостояния для бюджета">
+          <div className={s.technicalSection}>
+          <ul className={s.technicalRisks}>{r.tech_risks.map((risk) => <li key={risk.element}>
+            <details className={s.riskDetail} open={print || undefined}><summary><span>{risk.element}</span><strong>{formatNumber(risk.reserve.min)}–{formatNumber(risk.reserve.max)}%</strong></summary><p>{risk.note}</p></details>
+          </li>)}</ul>
+          <p className={s.explanation}>Резервы не включены в капвложения и не складываются автоматически.</p>
+          </div>
+        </DocSection>}
+
         <DocSection id="information" title="Данные и документы" hidden={hidden('documents')}>
           <InformationDossier report={report} print={print} />
         </DocSection>
@@ -180,13 +190,15 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
             <PassportSummary>Паспорт здания: источники и даты</PassportSummary>
             <PassportTable b={b} />
           </details>
-          <p className={s.assume}>Окружение можно дополнительно сверить по трафику и спросу в Яндекс Геоаналитике. Автоматической сверки нет.</p>
-          <SourceLinks print={print} context />
+          <div className={s.objectSources}>
+            <p className={s.assume}>Окружение можно дополнительно сверить по трафику и спросу в Яндекс Геоаналитике. Автоматической сверки нет.</p>
+            <SourceLinks print={print} context />
           {!print && (
             <p className={s.more}>
               <Link to={`/map?b=${b.id}`}>Карточка объекта на карте</Link>
             </p>
           )}
+          </div>
         </DocSection>
 
         <DocSection hidden={hidden('object')} id="constraints" title="Зоны и ограничения">
@@ -195,20 +207,13 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
           <p className={s.assume}>Оценка реализуемости — предварительная проверка модели. Демо-разметку и исходные сведения нужно сверить с актуальными данными участка.</p>
         </DocSection>
 
-        {!!r.tech_risks?.length && <DocSection hidden={hidden('overview')} id="technical" title="Риски техсостояния для бюджета">
-          <div className={s.technicalSection}>
-          <ul className={s.technicalRisks}>{r.tech_risks.map((risk) => <li key={risk.element}>
-            <details className={s.riskDetail} open={print || undefined}><summary><span>{risk.element}</span><strong>{formatNumber(risk.reserve.min)}–{formatNumber(risk.reserve.max)}%</strong></summary><p>{risk.note}</p></details>
-          </li>)}</ul>
-          <p className={s.explanation}>Резервы не включены в капвложения и не складываются автоматически.</p>
-          </div>
-        </DocSection>}
+
 
         <DocSection
           id="scenarios"
           hidden={hidden('scenarios')}
           title="Сценарии"
-          lead="Сравните ключевые показатели. Детали открываются у нужного сценария."
+          lead={print ? undefined : 'Сравните ключевые показатели. Детали открываются у нужного сценария.'}
         >
           {r.scenarios.map((sc, i) => (
             <ScenarioSection key={sc.title} sc={sc} index={i} level={level} print={print} />

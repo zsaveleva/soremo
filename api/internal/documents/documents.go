@@ -119,7 +119,7 @@ func (s *Service) Upload(ctx context.Context, u Upload) (store.Document, error) 
 		var err error
 		d, err = q.CreateDocument(ctx, store.CreateDocumentParams{
 			BuildingID: u.BuildingID, UserID: u.UserID, Kind: u.Kind,
-			IssuedOn: pgtype.Date{Time: u.IssuedOn, Valid: true}, FileKey: key,
+			IssuedOn: pgtype.Date{Time: u.IssuedOn, Valid: !u.IssuedOn.IsZero()}, FileKey: key,
 			FileName: SafeName(u.FileName, mime), Mime: mime, Size: int64(len(u.Data)),
 		})
 		if err != nil {
