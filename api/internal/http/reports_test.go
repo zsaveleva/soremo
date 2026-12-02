@@ -47,3 +47,9 @@ func TestPDFCacheChangesWithInformation(t *testing.T) {
 		t.Fatal("new document does not invalidate PDF")
 	}
 }
+
+func TestDocumentWithoutDateDoesNotInventOne(t *testing.T) {
+	if got := docOf(store.Document{}, "").IssuedOn; got != "" {
+		t.Fatalf("invented date: %q", got)
+	}
+}

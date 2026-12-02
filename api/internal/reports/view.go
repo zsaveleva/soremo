@@ -37,6 +37,16 @@ type View struct {
 	Dossier            []store.DossierDocument   `json:"dossier"`
 	InformationAsOf    string                    `json:"information_as_of"`
 	InformationRequest *store.InformationRequest `json:"information_request,omitempty"`
+	MockData           bool                      `json:"mock_data,omitempty"`
+}
+
+// DemoPayload keeps the illustrative evidence with its hand-written scenario.
+// It never creates accepted owner documents or changes a building's accuracy.
+type DemoPayload struct {
+	engine.EngineOutput
+	Dossier         []store.DossierDocument `json:"dossier,omitempty"`
+	InformationAsOf string                  `json:"information_as_of,omitempty"`
+	MockData        bool                    `json:"mock_data,omitempty"`
 }
 
 type Demo struct {
@@ -58,19 +68,25 @@ func (d *Demo) Get(ctx context.Context, buildingID int64) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	var out engine.EngineOutput
-	if err := json.Unmarshal(r.Result, &out); err != nil {
+	var payload DemoPayload
+	if err := json.Unmarshal(r.Result, &payload); err != nil {
 		return View{}, err
 	}
+	out := payload.EngineOutput
 	// Демо-отчёт показывает свой уровень точности, а не уровень по документам базы.
 	card.Accuracy.Level = out.AccuracyLevel
 	// Демо написаны вручную: пояснения к сценариям считает тот же движок.
 	engine.Annotate(InputFor(card, nil, out.AccuracyLevel), &out)
 	t := r.UpdatedAt.Time
+	asOf := payload.InformationAsOf
+	if asOf == "" {
+		asOf = t.Format(time.DateOnly)
+	}
 	return View{
 		ID: fmt.Sprintf("demo-%d", buildingID), Kind: "demo", Status: "ready",
 		AccuracyLevel: out.AccuracyLevel, EngineVersion: r.EngineVersion,
 		CreatedAt: t, FinishedAt: &t, Refined: out.AccuracyLevel != engine.AccuracyLow,
 		Building: card, Result: &out,
+		Dossier: payload.Dossier, InformationAsOf: asOf, MockData: payload.MockData,
 	}, nil
 }

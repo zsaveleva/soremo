@@ -17,6 +17,9 @@ func ValidKind(kind string) bool {
 
 func ValidateDetails(d store.DocumentDetails, kind string, issued time.Time) map[string]string {
 	fields := map[string]string{}
+	if d.SourceForm != "" && d.SourceForm != "digital" && d.SourceForm != "scan" && d.SourceForm != "handwritten" {
+		fields["source_form"] = "Выберите вид оригинала"
+	}
 	for key, value := range map[string]string{"issuer": d.Issuer, "capacity": d.Capacity} {
 		if utf8.RuneCountInString(value) > 200 {
 			fields[key] = "Не больше 200 символов"

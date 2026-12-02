@@ -154,6 +154,7 @@ export type Report = {
   dossier?: DossierDocument[];
   information_as_of?: string;
   information_request?: InformationRequest;
+  mock_data?: boolean;
 };
 
 export type DemoBuilding = { id: number; address: string; name: string | null; center: [number, number] };
@@ -174,8 +175,8 @@ export type MyReport = {
 
 export type DocKind = 'survey' | 'expertise' | 'other' | 'urban_plan' | 'cadastral_plan' | 'technical_passport' | 'engineering_survey' | 'network_tu' | 'network_contract';
 export type UtilityResource = 'electricity' | 'gas' | 'water' | 'heat';
-export type DocumentDetails = { issuer?: string; valid_until?: string; provider_role?: 'owner' | 'representative'; resource?: UtilityResource; capacity?: string };
-export type DossierDocument = { id?: string; file_name?: string; mime?: string; kind: DocKind; issued_on: string; details: DocumentDetails; own: boolean };
+export type DocumentDetails = { issuer?: string; valid_until?: string; provider_role?: 'owner' | 'representative'; resource?: UtilityResource; capacity?: string; reference?: string; facts?: { label: string; value: string }[]; source_form?: 'digital' | 'scan' | 'handwritten' };
+export type DossierDocument = { id?: string; file_name?: string; mime?: string; kind: DocKind; issued_on: string; details: DocumentDetails; own: boolean; demo?: boolean; preview_url?: string };
 export type InformationRequest = { items: string[]; created_at: string };
 export type ReviewStatus = 'pending' | 'accepted' | 'rejected';
 

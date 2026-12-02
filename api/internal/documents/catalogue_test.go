@@ -26,3 +26,14 @@ func TestDocumentCatalogueAndDetails(t *testing.T) {
 		}
 	}
 }
+
+func TestPaperOriginalAllowsUnknownDateButRejectsUnknownMedium(t *testing.T) {
+	d := store.DocumentDetails{SourceForm: "handwritten", ProviderRole: "owner"}
+	if fields := ValidateDetails(d, "urban_plan", time.Time{}); len(fields) != 0 {
+		t.Fatalf("paper original with unknown date rejected: %v", fields)
+	}
+	d.SourceForm = "guess"
+	if ValidateDetails(d, "urban_plan", time.Time{})["source_form"] == "" {
+		t.Fatal("unknown source form accepted")
+	}
+}

@@ -218,5 +218,341 @@
     "Самые высокие капвложения из трёх сценариев при самой долгой окупаемости."
    ]
   }
+ ],
+ "mock_data": true,
+ "information_as_of": "2026-12-02",
+ "dossier": [
+  {
+   "kind": "urban_plan",
+   "issued_on": "",
+   "details": {
+    "issuer": "Мок: архив собственника",
+    "reference": "MOCK-GPZU-02",
+    "facts": [
+     {
+      "label": "Площадь участка",
+      "value": "6 393,6 м²; перенесено вручную"
+     },
+     {
+      "label": "Предельная высота",
+      "value": "Не разобрано"
+     },
+     {
+      "label": "Отступ от границы",
+      "value": "На плане «3?»; требуется сверка"
+     }
+    ],
+    "source_form": "handwritten"
+   },
+   "own": false,
+   "demo": true,
+   "mime": "application/pdf",
+   "file_name": "Мок бумажного плана.pdf",
+   "preview_url": "/demo-documents/skorokhod-gpzu-mock.pdf"
+  },
+  {
+   "kind": "cadastral_plan",
+   "issued_on": "2026-11-20",
+   "details": {
+    "issuer": "Мок: демонстрационная кадастровая выписка",
+    "reference": "MOCK-EGRN-02",
+    "facts": [
+     {
+      "label": "Условный номер участка",
+      "value": "DEMO-SKOROKHOD-02"
+     },
+     {
+      "label": "Площадь здания / участка",
+      "value": "16 130,7 / 6 393,6 м²"
+     },
+     {
+      "label": "Права",
+      "value": "Собственность; в примере без обременений"
+     }
+    ]
+   },
+   "own": false,
+   "demo": true
+  },
+  {
+   "kind": "network_tu",
+   "issued_on": "2026-11-18",
+   "details": {
+    "issuer": "Мок: сетевая организация",
+    "reference": "MOCK-TU-ELECTRICITY-02",
+    "facts": [
+     {
+      "label": "Точка подключения",
+      "value": "ТП-MOCK-02, два ввода 0,4 кВ"
+     },
+     {
+      "label": "Надёжность",
+      "value": "II категория; резерв мощности 300 кВт"
+     }
+    ],
+    "resource": "electricity",
+    "capacity": "1 200 кВт",
+    "valid_until": "2027-11-18"
+   },
+   "own": false,
+   "demo": true
+  },
+  {
+   "kind": "network_contract",
+   "issued_on": "2026-11-21",
+   "details": {
+    "issuer": "Мок: архив собственника",
+    "reference": "MOCK-CONTRACT-ELECTRICITY-02",
+    "facts": [
+     {
+      "label": "Статус договора",
+      "value": "Подписан в демонстрационном сценарии"
+     },
+     {
+      "label": "Граница ответственности",
+      "value": "По узлу подключения; акт разграничения в комплекте"
+     }
+    ],
+    "resource": "electricity",
+    "capacity": "1 200 кВт",
+    "valid_until": "2029-11-21"
+   },
+   "own": false,
+   "demo": true
+  },
+  {
+   "kind": "network_tu",
+   "issued_on": "2025-11-15",
+   "details": {
+    "issuer": "Мок: сетевая организация",
+    "reference": "MOCK-TU-GAS-02",
+    "facts": [
+     {
+      "label": "Точка подключения",
+      "value": "Узел GAS-MOCK-02 на границе участка"
+     },
+     {
+      "label": "Актуальность",
+      "value": "ТУ истекли; требуется запрос обновления"
+     }
+    ],
+    "resource": "gas",
+    "capacity": "180 м³/ч",
+    "valid_until": "2026-11-15"
+   },
+   "own": false,
+   "demo": true
+  },
+  {
+   "kind": "network_contract",
+   "issued_on": "2026-11-21",
+   "details": {
+    "issuer": "Мок: архив собственника",
+    "reference": "MOCK-CONTRACT-GAS-02",
+    "facts": [
+     {
+      "label": "Статус договора",
+      "value": "Подписан в демонстрационном сценарии"
+     },
+     {
+      "label": "Граница ответственности",
+      "value": "По узлу подключения; акт разграничения в комплекте"
+     }
+    ],
+    "resource": "gas",
+    "capacity": "180 м³/ч",
+    "valid_until": "2029-11-21"
+   },
+   "own": false,
+   "demo": true
+  },
+  {
+   "kind": "network_tu",
+   "issued_on": "2026-11-16",
+   "details": {
+    "issuer": "Мок: сетевая организация",
+    "reference": "MOCK-TU-WATER-02",
+    "facts": [
+     {
+      "label": "Точка подключения",
+      "value": "Водомерный узел WATER-MOCK-02"
+     },
+     {
+      "label": "Система",
+      "value": "Раздельное подключение воды и водоотведения"
+     }
+    ],
+    "resource": "water",
+    "capacity": "Вода 95 м³/сут; стоки 90 м³/сут",
+    "valid_until": "2027-11-16"
+   },
+   "own": false,
+   "demo": true
+  },
+  {
+   "kind": "network_contract",
+   "issued_on": "2026-11-21",
+   "details": {
+    "issuer": "Мок: архив собственника",
+    "reference": "MOCK-CONTRACT-WATER-02",
+    "facts": [
+     {
+      "label": "Статус договора",
+      "value": "Подписан в демонстрационном сценарии"
+     },
+     {
+      "label": "Граница ответственности",
+      "value": "По узлу подключения; акт разграничения в комплекте"
+     }
+    ],
+    "resource": "water",
+    "capacity": "Вода 95 м³/сут; стоки 90 м³/сут",
+    "valid_until": "2029-11-21"
+   },
+   "own": false,
+   "demo": true
+  },
+  {
+   "kind": "network_tu",
+   "issued_on": "2026-11-17",
+   "details": {
+    "issuer": "Мок: сетевая организация",
+    "reference": "MOCK-TU-HEAT-02",
+    "facts": [
+     {
+      "label": "Точка подключения",
+      "value": "ИТП HEAT-MOCK-02"
+     },
+     {
+      "label": "Режим",
+      "value": "Закрытая схема; отопление и горячая вода"
+     }
+    ],
+    "resource": "heat",
+    "capacity": "1,8 Гкал/ч",
+    "valid_until": "2027-11-17"
+   },
+   "own": false,
+   "demo": true
+  },
+  {
+   "kind": "network_contract",
+   "issued_on": "2026-11-21",
+   "details": {
+    "issuer": "Мок: архив собственника",
+    "reference": "MOCK-CONTRACT-HEAT-02",
+    "facts": [
+     {
+      "label": "Статус договора",
+      "value": "Подписан в демонстрационном сценарии"
+     },
+     {
+      "label": "Граница ответственности",
+      "value": "По узлу подключения; акт разграничения в комплекте"
+     }
+    ],
+    "resource": "heat",
+    "capacity": "1,8 Гкал/ч",
+    "valid_until": "2029-11-21"
+   },
+   "own": false,
+   "demo": true
+  },
+  {
+   "kind": "technical_passport",
+   "issued_on": "2026-09-10",
+   "details": {
+    "issuer": "Мок: техническая инвентаризация",
+    "reference": "MOCK-BTI-02",
+    "facts": [
+     {
+      "label": "Этажность",
+      "value": "5 этажей; поэтажные планы и экспликации"
+     },
+     {
+      "label": "Общая площадь",
+      "value": "16 130,7 м²"
+     },
+     {
+      "label": "Площадь застройки",
+      "value": "3 584,6 м²"
+     }
+    ]
+   },
+   "own": false,
+   "demo": true
+  },
+  {
+   "kind": "engineering_survey",
+   "issued_on": "2026-09-24",
+   "details": {
+    "issuer": "Мок: изыскательская организация",
+    "reference": "MOCK-SURVEYS-02",
+    "facts": [
+     {
+      "label": "Состав",
+      "value": "Геодезия, геология, экологические изыскания"
+     },
+     {
+      "label": "Геология",
+      "value": "6 скважин до 25 м; уровень грунтовых вод 3,2 м"
+     },
+     {
+      "label": "Топоплан",
+      "value": "Масштаб 1:500; подземные коммуникации нанесены"
+     }
+    ]
+   },
+   "own": false,
+   "demo": true
+  },
+  {
+   "kind": "survey",
+   "issued_on": "2026-10-02",
+   "details": {
+    "issuer": "Мок: обследующая организация",
+    "reference": "MOCK-TECH-SURVEY-02",
+    "facts": [
+     {
+      "label": "Состояние",
+      "value": "Работоспособное; требуется локальный ремонт кровли"
+     },
+     {
+      "label": "Конструкции",
+      "value": "Железобетонный каркас; локальные дефекты защитного слоя"
+     },
+     {
+      "label": "Условие реконструкции",
+      "value": "Поверочный расчёт перед изменением нагрузок"
+     }
+    ]
+   },
+   "own": false,
+   "demo": true
+  },
+  {
+   "kind": "expertise",
+   "issued_on": "2026-10-20",
+   "details": {
+    "issuer": "Мок: экспертная организация",
+    "reference": "MOCK-EXPERTISE-02",
+    "facts": [
+     {
+      "label": "Предмет",
+      "value": "Проверка эскизной концепции переустройства"
+     },
+     {
+      "label": "Вывод примера",
+      "value": "Допустима разработка проекта при выполнении рекомендаций"
+     },
+     {
+      "label": "Ограничение",
+      "value": "Не заменяет экспертизу проектной документации"
+     }
+    ]
+   },
+   "own": false,
+   "demo": true
+  }
  ]
 }

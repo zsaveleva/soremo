@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { BuildingCard, Report, InformationRequest } from '../src/api/types';
 import { assess } from '../src/api/staticEngine';
 import { freshness, INFORMATION } from '../src/features/information/catalogue';
@@ -10,6 +11,7 @@ const building: BuildingCard = { ...feature.properties, id: 1, geometry: feature
   accuracy: { level: 'low', docs_pending: 0, docs_accepted: 3 },
 };
 const user = { id: 'owner', email: 'owner@example.test', type: 'individual', segment: 'owner', role: 'user', company_name: null, phone: null };
+const screenshotStyle = fileURLToPath(new URL('./screenshot.css', import.meta.url));
 const fixture: Report = { id: 'information-test', kind: 'user', status: 'ready', accuracy_level: 'low', engine_version: 'mock-test', created_at: '2026-11-27T09:00:00Z', finished_at: '2026-11-27T09:00:00Z', refined: false, building, result: assess(building, 'low'), can_share: true, information_as_of: '2026-11-27', dossier: [
   { id: 'urban', file_name: 'gpzu.pdf', mime: 'application/pdf', kind: 'urban_plan', issued_on: '2021-01-15', own: true, details: { issuer: 'Архив собственника' } },
   { kind: 'network_tu', issued_on: '2024-10-01', own: true, details: { resource: 'electricity', issuer: 'Сетевая организация', capacity: '150 кВт', valid_until: '2025-10-01' } },
@@ -19,6 +21,7 @@ const fixture: Report = { id: 'information-test', kind: 'user', status: 'ready',
 test('даты и срок действия имеют приоритет над наличием документа', () => {
   const item = INFORMATION[0]!;
   expect(freshness(undefined, item, '2026-11-27').label).toBe('Не получено');
+  expect(freshness({issued_on:'',details:{}}, item, '2026-11-27').label).toBe('Дата неизвестна');
   expect(freshness(fixture.dossier![0], item, '2026-11-27').label).toBe('Требует актуализации');
   expect(freshness(fixture.dossier![1], item, '2026-11-27').label).toBe('Срок действия истёк');
   expect(freshness(fixture.dossier![2], item, '2026-11-27').label).toBe('Нужна сверка изменений');
@@ -76,7 +79,7 @@ test('досье, выбор допов, заявка и снимки мобил
   for (const width of [390,1440]) {
     await page.setViewportSize({width,height:900});
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-    await expect(info).toHaveScreenshot(`information-${width}.png`,{animations:'disabled',maxDiffPixelRatio:0,style:'header:has(nav[aria-label="Основная навигация"]), article [role=tablist] { visibility:hidden!important; }'});
+    await expect(info).toHaveScreenshot(`information-${width}.png`,{animations:'disabled',maxDiffPixelRatio:0,stylePath: screenshotStyle});
     await info.getByRole('button',{name:'Добавить сведения'}).click();
     await chooser.getByRole('button',{name:'Сети',exact:true}).click();
     await chooser.getByRole('button',{name:'Газ',exact:true}).click();
@@ -128,7 +131,7 @@ test('собственник загружает сетевой документ 
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-    await expect(page.locator('main')).toHaveScreenshot(`owner-documents-${width}.png`, { animations: 'disabled', maxDiffPixelRatio: 0, style: 'header:has(nav[aria-label="Основная навигация"]) { visibility: hidden !important; }' });
+    await expect(page.locator('main')).toHaveScreenshot(`owner-documents-${width}.png`, { animations: 'disabled', maxDiffPixelRatio: 0, stylePath: screenshotStyle });
   }
   await page.getByRole('button', { name: 'Отправить на проверку' }).click();
   await expect(page.getByText('Документ отправлен на проверку', { exact: true })).toBeVisible();
@@ -160,4 +163,38 @@ test('карточка карты показывает главное, исто�
     await expect(page.getByRole('dialog').getByRole('table')).toBeVisible();
     await page.getByRole('dialog').getByLabel('Закрыть',{exact:true}).click();
   }
+});
+
+test('рукописный план можно отправить с неизвестной датой', async ({ page }) => {
+  let uploaded = false;
+  await page.context().addCookies([{ name: 'soremo_session', value: '1', url: 'http://127.0.0.1:53183' }]);
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/refresh')) return route.fulfill({ json: { access_token: 'test', user, access: null } });
+    if (path === '/api/v1/me') return route.fulfill({ json: { user, access: null, notifications: [] } });
+    if (path === '/api/v1/buildings/1') return route.fulfill({ json: building });
+    if (path === '/api/v1/buildings/1/documents') {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataBuffer()!.toString();
+        expect(body).toContain('name="date_unknown"\r\n\r\ntrue');
+        expect(body).toContain('name="source_form"\r\n\r\nhandwritten');
+        expect(body).toContain('name="issued_on"\r\n\r\n\r\n');
+        uploaded = true;
+        return route.fulfill({status:201,json:{id:'paper'}});
+      }
+      return route.fulfill({json:[]});
+    }
+    return route.fulfill({status:404});
+  });
+  await page.goto('/objects/1/documents?kind=urban_plan');
+  await page.locator('input[type=file]').setInputFiles('public/demo-documents/skorokhod-gpzu-mock.png');
+  await page.getByLabel('Вид оригинала').selectOption('handwritten');
+  await expect(page.getByRole('img',{name:'Предпросмотр бумажного оригинала'})).toBeVisible();
+  await page.getByRole('checkbox',{name:'Дата не указана или не читается'}).check();
+  await expect(page.getByLabel('Дата документа',{exact:true})).toBeDisabled();
+  await page.getByRole('checkbox',{name:/Подтверждаю, что я собственник/}).check();
+  await expect(page.getByRole('button',{name:'Отправить на проверку'})).toBeEnabled();
+  await page.getByRole('button',{name:'Отправить на проверку'}).click();
+  await expect(page.getByText('Документ отправлен на проверку',{exact:true})).toBeVisible();
+  expect(uploaded).toBeTruthy();
 });

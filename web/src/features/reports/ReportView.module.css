@@ -6,7 +6,7 @@
 .reportTabs :global([role='tablist']) { position: sticky; top: 56px; z-index: 5; background: var(--paper); }
 .reportTabs section { scroll-margin-top: 128px; }
 .reportTabs :global([role='tabpanel']) > section:not([hidden]) { padding-top: 0; }
-.reportTabs :global([role='tabpanel']) > section:not([hidden]) ~ section:not([hidden]) { padding-top: 28px; margin-top: 28px; border-top: 1px solid var(--line); }
+.reportTabs :global([role='tabpanel']) > section:not([hidden]) ~ section:not([hidden]) { padding-top: 0; margin-top: 24px; }
 .recommendation { display: flex; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; }
 .recommendation > span:first-child { font-size: 14px; color: var(--ink-2); }
 .recommendation h3 { flex-basis: 100%; font-size: 24px; font-weight: 500; line-height: 1.3; margin: 4px 0; }
@@ -147,7 +147,7 @@
 
 .warnings {
   list-style: none;
-  margin: var(--s-6) 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
   gap: var(--s-2);
@@ -169,19 +169,22 @@
 .twoCol {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 var(--s-8);
+  gap: var(--s-6) var(--s-8);
+  align-items: start;
 }
 
 .facts {
   display: grid;
   align-content: start;
+  min-width: 0;
 }
 
 .fact {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--s-4);
-  padding: 7px 0;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: var(--s-3);
+  align-items: baseline;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
   font-size: 14px;
 }
@@ -192,7 +195,11 @@
 
 .fact dd {
   text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
+.objectSources { display: grid; gap: 12px; margin-top: 20px; }
+.objectSources .assume, .objectSources .more, .objectSources ul { margin: 0; }
 
 .more {
   margin-top: var(--s-4);
@@ -363,33 +370,72 @@
 }
 
 /* Печать и PDF: тот же документ без навигации, разрывы перед сценариями. */
-@page { size: A4; margin: 14mm 16mm 16mm; }
+@page { size: A4; margin: 16mm; }
 @media print {
   .reportTabs :global([role='tablist']), .overviewLinks, .scenarioHint { display: none; }
   .reportTabs :global([role='tabpanel']) { padding: 0; }
   .report section[hidden] { display: block !important; }
-  .reportTabs :global([role='tabpanel']) > section { padding-top: 24px !important; margin-top: 0 !important; }
-  .scenarioDetails > summary { break-inside: avoid; }
-  .disclosure > summary { font-size: 13px; }
+  .reportTabs :global([role='tabpanel']) > section { padding-top: 12px !important; margin-top: 0 !important; border: 0 !important; }
+  .reportTabs :global([role='tabpanel']) > section:first-child { padding-top: 0 !important; }
+  .report h2 { font-size: 17px; margin-bottom: 12px; break-after: avoid; }
+  .head { gap: 8px; padding-bottom: 16px; margin-bottom: 16px; }
+  .title { font-size: 28px; }
+  .sub { font-size: 13px; }
+  .headRow { margin-top: 8px; }
+  .meter { flex-basis: 180px; }
+  .recommendation h3 { font-size: 20px; }
+  .keyNums { margin-top: 16px; padding-top: 12px; gap: 16px; }
+  .keyNums dd { font-size: 18px; line-height: 1.3; white-space: nowrap; }
+  .keyNums dt { font-size: 11px; }
+  .disclosure { margin-top: 12px; }
+  .disclosure > summary { font-size: 12px; padding: 10px 0; list-style: none; break-after: avoid; }
+  .disclosure > summary::-webkit-details-marker { display: none; }
+  .scenarioDetails > summary { break-inside: avoid; break-after: avoid; gap: 8px; }
+  .scenarioBody { break-before: avoid; padding-top: 12px; margin-top: 12px; }
+  .scenarioBody > p:first-child { margin-top: 0; }
+  .scTitle { font-size: 18px; }
+  .scMeta { font-size: 11px; }
+  .scenarioStats dt { font-size: 11px; }
+  .scenarioStats dd { font-size: 14px; }
+  .scenarioStats { display: none; }
   .twoCol, .zoning, .technicalSection, .tepTable { break-inside: avoid; }
-  .report { display: block; font-size: 13px; }
-  .summary { font-size: 15px; }
-  .arguments, .evidence { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-  .checks li { break-inside: avoid; padding: 8px 0; font-size: 12px; }
+  .report { display: block; font-size: 12px; line-height: 1.45; }
+  .summary { font-size: 13px; }
+  .assessment { margin-top: 16px; }
+  .assessmentHead { padding-bottom: 8px; }
+  .assessmentHead h4 { font-size: 12px; }
+  .arguments, .evidence { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 12px; }
+  .arguments h4, .evidence h4 { font-size: 12px; margin-bottom: 6px; }
+  .checks li { break-inside: avoid; padding: 6px 0; font-size: 11px; grid-template-columns: 108px minmax(0,1fr); gap: 12px; }
   .technicalRisks li, .nextSteps li, .arguments, .evidence { break-inside: avoid; }
-  .technicalRisks li { padding: 12px 0; }
+  .technicalRisks li { padding: 6px 0; }
+  .riskDetail summary { font-size: 12px; }
+  .riskDetail strong { font-size: 14px; }
+  .riskDetail p { font-size: 10px; line-height: 1.4; margin-top: 4px; }
   .technicalBody p { font-size: 12px; }
   .reserve strong { font-size: 20px; }
-  .positiveList, .cautionList { font-size: 12px; }
-  .evidence ul { font-size: 11px; }
-  .h4 { margin-top: var(--s-4); }
-  /* Каждый сценарий со второго — с новой страницы; первый идёт сразу за заголовком раздела. */
+  .positiveList, .cautionList { font-size: 11px; gap: 6px; }
+  .evidence { padding: 10px 0; }
+  .evidence ul { font-size: 10px; gap: 5px; }
+  .h4 { margin-top: 12px; margin-bottom: 8px; font-size: 13px; }
+  .econ { gap: 12px; }
+  .econ dt { font-size: 10px; }
+  .econ dd { font-size: 13px; }
+  .assume, .explanation { font-size: 10px; margin-top: 8px; }
+  .risks { gap: 6px; font-size: 11px; }
+  .fact { font-size: 11px; padding: 6px 0; }
+  .passport { margin-top: 16px; }
+  .objectSources { margin-top: 12px; gap: 6px; break-inside: avoid; }
+  .objectSources .assume { margin: 0; }
+  /* Сценарии идут подряд; заголовок сохраняется вместе с началом описания. */
   .scenario + .scenario {
-    break-before: page;
+    margin-top: 20px;
+    break-before: auto;
   }
 
   .scenario {
-    padding-top: var(--s-6);
+    padding-top: 16px;
+    padding-bottom: 0;
   }
 
   .h4 {

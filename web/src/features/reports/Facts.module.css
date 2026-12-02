@@ -73,6 +73,10 @@
 }
 @media (hover: hover) { .passportToggle:hover .toggleIcons { color: var(--ink); } }
 @media print {
+  .zone { padding: 10px 0; }
+  .zoneTitle { font-size: 12px; }
+  .zoneNote { font-size: 11px; margin-top: 4px; }
+  .zoneSource { font-size: 10px; padding: 8px 0 8px 12px; margin-top: 12px; }
   .toggleIcons, .toggleHint, .dateLabel { display: none; }
   .passportToggle { min-height: 0; padding: 10px 0; }
   .passportToggle:focus-visible { outline: none; }
@@ -81,7 +85,7 @@
   .passportTable td, .passportTable tbody th { padding: 8px 8px 8px 0; }
   .passportTable tr { break-inside: avoid; }
   .src, .date, .sourceStatus { font-size: 10px; }
-  .links { display: grid; overflow-wrap: anywhere; gap: 4px; }
+  .links { display: grid; overflow-wrap: anywhere; gap: 4px; margin-top: 8px; font-size: 10px; break-inside: avoid; }
   .links a { display: inline; min-height: 0; }
   .links a svg { display: none; }
   .links a::after { content: ' — ' attr(href); }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../api/client';
@@ -22,6 +22,7 @@ type Item = {
   file: File;
   kind: DocKind;
   issuedOn: string;
+  dateUnknown: boolean;
   details: DocumentDetails;
   progress?: number;
   error?: string;
@@ -55,12 +56,13 @@ export function DocumentsPage() {
   const add = (files: File[]) =>
     setItems((xs) => [
       ...xs,
-      ...files.map((file) => ({
+      ...files.map<Item>((file) => ({
         id: crypto.randomUUID(),
         file,
         kind: (presetKind && presetKind in DOC_KIND_LABEL ? presetKind : /паспорт/i.test(file.name) ? 'technical_passport' : /изыскан/i.test(file.name) ? 'engineering_survey' : /обслед|заключ/i.test(file.name) ? 'survey' : 'other') as DocKind,
         issuedOn: '',
-        details: { resource: presetResource && presetResource in RESOURCES ? presetResource as UtilityResource : 'electricity' },
+        dateUnknown: false,
+        details: { source_form: file.type.startsWith('image/') ? 'scan' : 'digital', resource: presetResource && presetResource in RESOURCES ? presetResource as UtilityResource : 'electricity' },
         error: !OK_EXT.test(file.name)
           ? 'Формат не подходит: нужны PDF, DOCX, JPG или PNG'
           : file.size > MAX
@@ -71,7 +73,7 @@ export function DocumentsPage() {
   const patch = (iid: string, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.id === iid ? { ...x, ...p } : x)));
 
   const ready = items.filter((i) => !i.error && !i.done);
-  const missingDate = ready.some((i) => !i.issuedOn);
+  const missingDate = ready.some((i) => !i.issuedOn && !i.dateUnknown);
 
   const send = async () => {
     setSending(true);
@@ -80,6 +82,8 @@ export function DocumentsPage() {
       const form = new FormData();
       form.set('kind', it.kind);
       form.set('issued_on', it.issuedOn);
+      form.set('date_unknown', String(it.dateUnknown));
+      form.set('source_form', it.details.source_form ?? 'digital');
       form.set('issuer', it.details.issuer ?? '');
       form.set('valid_until', it.details.valid_until ?? '');
       form.set('provider_role', providerRole);
@@ -115,7 +119,7 @@ export function DocumentsPage() {
         </ButtonLink>
         <h1 className={s.title}>Документы по объекту</h1>
         {b ? <p className={s.addr}>{b.address}{b.name ? `, ${b.name}` : ''}</p> : <Skeleton width={260} height={20} />}
-        <p className={s.intro}>Собственник или его представитель может бесплатно добавить документы по объекту. Укажите источник и дату: устаревшие документы остаются полезными для истории, но требуют сверки перед расчётом.</p>
+        <p className={s.intro}>Добавьте электронный документ, скан или фото бумажного оригинала. Дату и источник можно указать по читаемым реквизитам.</p>
 
         {b && (
           <div className={s.meter}>
@@ -143,7 +147,7 @@ export function DocumentsPage() {
             onRemove={(iid) => setItems((xs) => xs.filter((x) => x.id !== iid))}
             accept={ACCEPT}
             disabled={sending}
-            hint="PDF, DOCX, JPG или PNG, до 50 МБ каждый. Можно несколько файлов."
+            hint="PDF, DOCX, JPG или PNG, до 50 МБ каждый. Подойдут сканы и чёткие фото всех страниц."
           />
           {ready.length > 0 && (
             <ul className={s.meta}>
@@ -157,11 +161,18 @@ export function DocumentsPage() {
                       </Select>
                     )}
                   </Field>
+                  <Field label="Вид оригинала">
+                    {(p) => <Select {...p} value={it.details.source_form ?? 'digital'} disabled={sending} onChange={(e) => patch(it.id, { details: { ...it.details, source_form: e.target.value as DocumentDetails['source_form'] } })}><option value="digital">Электронный документ</option><option value="scan">Скан или фото печатного документа</option><option value="handwritten">Бумага с рукописными записями</option></Select>}
+                  </Field>
+                  {it.details.source_form !== 'digital' && <div className={s.paperUpload}><UploadOriginal file={it.file} /><p className={s.note}>Оригинал сохраняется как источник. Нечитаемые реквизиты оставьте пустыми: сведения из бумажного документа требуют ручной сверки.</p></div>}
+                  <div className={s.dateField}>
                   <Field label="Дата документа" error={!it.issuedOn && missingDate && sending ? 'Укажите дату' : undefined}>
                     {(p) => (
-                      <Input {...p} type="date" max={today()} min="1950-01-01" value={it.issuedOn} disabled={sending} onChange={(e) => patch(it.id, { issuedOn: e.target.value })} />
+                      <Input {...p} type="date" max={today()} min="1800-01-01" value={it.issuedOn} disabled={sending || it.dateUnknown} onChange={(e) => patch(it.id, { issuedOn: e.target.value })} />
                     )}
                   </Field>
+                  <label className={s.unknownDate}><input type="checkbox" checked={it.dateUnknown} disabled={sending} onChange={(e) => patch(it.id, { dateUnknown: e.target.checked, issuedOn: e.target.checked ? '' : it.issuedOn })} />Дата не указана или не читается</label>
+                  </div>
                   <Field label="Кем выдан документ">
                     {(p) => <Input {...p} value={it.details.issuer ?? ''} maxLength={200} disabled={sending} onChange={(e) => patch(it.id, { details: { ...it.details, issuer: e.target.value } })} />}
                   </Field>
@@ -187,7 +198,7 @@ export function DocumentsPage() {
             </Button>
             <p className={s.note}>
               {ready.length && missingDate
-                ? 'Укажите дату у каждого документа.'
+                ? 'Укажите дату или отметьте, что она неизвестна.'
                 : !confirmed ? 'Подтвердите право предоставлять документы.' : 'Файлы проходят модерацию. Проверка документа не подтверждает право собственности и не заменяет сверку с источником.'}
             </p>
           </div>
@@ -212,7 +223,7 @@ export function DocumentsPage() {
                     <span className={s.fileCell}>
                       <span>{d.file_name}</span>
                       <span className={s.sub}>
-                        {DOC_KIND_LABEL[d.kind]} от {formatDateShort(d.issued_on)}, {formatBytes(d.size)}
+                        {DOC_KIND_LABEL[d.kind]} {d.issued_on ? `от ${formatDateShort(d.issued_on)}` : '— дата неизвестна'}, {formatBytes(d.size)}
                       </span>
                       {d.details?.issuer && <span className={s.sub}>Источник: {d.details.issuer}</span>}
                       {d.details?.resource && <span className={s.sub}>{RESOURCES[d.details.resource].title}{d.details.capacity ? ` · ${d.details.capacity}` : ' · Мощность не указана'}</span>}
@@ -239,4 +250,11 @@ export function DocumentsPage() {
       </main>
     </>
   );
+}
+
+function UploadOriginal({ file }: { file: File }) {
+  const [url, setURL] = useState('');
+  useEffect(() => { const value = URL.createObjectURL(file); setURL(value); return () => URL.revokeObjectURL(value); }, [file]);
+  if (!url) return null;
+  return file.type.startsWith('image/') ? <img className={s.originalPreview} src={url} alt="Предпросмотр бумажного оригинала" /> : file.type === 'application/pdf' ? <iframe className={s.originalPreview} src={url} title="Предпросмотр бумажного оригинала" /> : null;
 }

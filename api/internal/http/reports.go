@@ -197,7 +197,7 @@ func (h *reportsHandler) sharedPDF(w http.ResponseWriter, r *http.Request) {
 
 // pdfLayout versions cached PDFs: bump it when the report layout changes so
 // files printed with the old layout are not served again.
-const pdfLayout = 8
+const pdfLayout = 13
 
 func reportPDFKey(v reports.View) string {
 	ids := ""

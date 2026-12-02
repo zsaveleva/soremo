@@ -1,4 +1,11 @@
 .dossier { display: grid; gap: 24px; min-width: 0; }
+.mockNotice { padding: 12px 16px; border-left: 2px solid var(--sand); background: var(--sand-soft); color: var(--ink-2); font-size: 13px; }
+.paperLabel { display: block; font-size: 12px; color: var(--ink-2); font-weight: 400; margin-top: 4px; }
+.paperLayout { display: grid; grid-template-columns: 180px minmax(0,1fr); gap: 24px; align-items: start; }
+.paperOriginal { display: grid; gap: 12px; justify-items: start; font-size: 13px; }
+.paperOriginal img { width: 100%; max-height: 230px; object-fit: contain; object-position: left top; border: 1px solid var(--line); background: var(--surface); }
+.readingNotice { display: grid; gap: 6px; padding: 10px 12px; border-left: 2px solid var(--sand); background: var(--sand-soft); font-size: 13px; margin-bottom: 16px; }
+.readingNotice span { color: var(--ink-2); }
 .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .inventory { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
 .inventory strong { font-weight: 500; }
@@ -57,6 +64,8 @@
 .filePreview { width: 100%; height: min(65vh,700px); border: 1px solid var(--line); margin-bottom: 16px; }
 .fileImage { display: block; max-width: 100%; max-height: 65vh; object-fit: contain; margin-bottom: 16px; }
 @media(max-width:720px) {
+ .paperLayout { grid-template-columns: minmax(0,1fr); gap: 16px; }
+ .paperOriginal img { width: 160px; }
  .base { padding: 12px; }
  .item summary { padding: 16px 12px; gap: 12px; flex-wrap: wrap; }
  .itemName { flex-basis: calc(100% - 32px); order: 0; }
@@ -71,9 +80,31 @@
  .optionMeta { margin-left: 0; }
 }
 @media print {
+ .empty { padding: 16px 12px; }
+ .empty h3 { font-size: 13px; }
+ .empty p { font-size: 11px; }
+ .actions, .paperOriginal button { display: none !important; }
+ .paperLayout { grid-template-columns: 110px minmax(0,1fr); gap: 16px; }
+ .paperOriginal { font-size: 10px; }
+ .paperOriginal img { width: 90px; max-height: 130px; }
+ .readingNotice { font-size: 10px; padding: 6px 8px; margin-bottom: 8px; }
+ .dossier, .groups { display: block; }
+ .dossier > * + * { margin-top: 12px; }
+ .mockNotice { padding: 8px 12px; font-size: 11px; }
+ .group + .group { margin-top: 16px; }
+ .group > h3 { font-size: 12px; margin-bottom: 8px; break-after: avoid; }
+ .base { padding: 8px 12px; font-size: 11px; }
+ .base a { display: none; }
  .toolbar { font-size: 12px; }
  .item { break-inside: avoid; }
+ .item summary { padding: 10px 12px; gap: 12px; }
+ .itemName { font-size: 12px; }
+ .rowMeta { gap: 6px 12px; }
+ .rowMeta > span { font-size: 10px !important; }
  .item summary::after { display: none; }
- .itemBody { font-size: 12px; }
+ .itemBody { font-size: 11px; padding: 10px 12px; gap: 8px; }
+ .itemBody > p:first-child { display: none; }
+ .metadata { gap: 8px 16px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .metadata dd { font-size: 11px; margin-top: 2px; }
  .itemBody .note, .metadata dt, .help { font-size: 10px; }
 }

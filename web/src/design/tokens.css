@@ -178,6 +178,7 @@ a:hover {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+  html, body, #root { height: auto; }
 }
 
 html[data-print='1'],

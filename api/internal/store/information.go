@@ -11,11 +11,19 @@ import (
 )
 
 type DocumentDetails struct {
-	Issuer       string `json:"issuer,omitempty"`
-	ValidUntil   string `json:"valid_until,omitempty"`
-	ProviderRole string `json:"provider_role,omitempty"`
-	Resource     string `json:"resource,omitempty"`
-	Capacity     string `json:"capacity,omitempty"`
+	Issuer       string         `json:"issuer,omitempty"`
+	ValidUntil   string         `json:"valid_until,omitempty"`
+	ProviderRole string         `json:"provider_role,omitempty"`
+	Resource     string         `json:"resource,omitempty"`
+	Capacity     string         `json:"capacity,omitempty"`
+	Reference    string         `json:"reference,omitempty"`
+	Facts        []DocumentFact `json:"facts,omitempty"`
+	SourceForm   string         `json:"source_form,omitempty"`
+}
+
+type DocumentFact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
 }
 
 type DossierDocument struct {
@@ -25,8 +33,10 @@ type DossierDocument struct {
 	Kind     string `json:"kind"`
 	IssuedOn string `json:"issued_on"`
 	// Private metadata is included only for documents uploaded by the report owner.
-	Details DocumentDetails `json:"details"`
-	Own     bool            `json:"own"`
+	Details    DocumentDetails `json:"details"`
+	Own        bool            `json:"own"`
+	Demo       bool            `json:"demo,omitempty"`
+	PreviewURL string          `json:"preview_url,omitempty"`
 }
 
 func (q *Queries) SaveDocumentDetails(ctx context.Context, id uuid.UUID, d DocumentDetails) error {
@@ -53,10 +63,10 @@ func (q *Queries) DocumentDetails(ctx context.Context, id uuid.UUID) (DocumentDe
 }
 
 func (q *Queries) ReportDossier(ctx context.Context, building int64, owner uuid.UUID) ([]DossierDocument, error) {
-	rows, err := q.db.Query(ctx, `SELECT d.id,d.file_name,d.mime,d.kind,d.issued_on::text,d.user_id=$2,
+	rows, err := q.db.Query(ctx, `SELECT d.id,d.file_name,d.mime,d.kind,coalesce(d.issued_on::text,''),d.user_id=$2,
  CASE WHEN d.user_id=$2 THEN coalesce(x.details,'{}'::jsonb) ELSE '{}'::jsonb END
  FROM documents d LEFT JOIN document_details x ON x.document_id=d.id
- WHERE d.building_id=$1 AND d.status='accepted' ORDER BY d.issued_on DESC,d.created_at DESC,d.id`, building, owner)
+ WHERE d.building_id=$1 AND d.status='accepted' ORDER BY d.issued_on DESC NULLS LAST,d.created_at DESC,d.id`, building, owner)
 	if err != nil {
 		return nil, err
 	}

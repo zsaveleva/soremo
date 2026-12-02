@@ -28,10 +28,11 @@ export function matchingDocument(item: InformationItem, docs: DossierDocument[])
 
 export function freshness(doc: Pick<DossierDocument, 'issued_on' | 'details'> | undefined, item: Pick<InformationItem, 'months'>, asOf: string) {
   if (!doc) return { label: 'Не получено', tone: 'neutral' as const, outdated: false };
+  if (doc.details.valid_until && doc.details.valid_until < asOf.slice(0, 10)) return { label: 'Срок действия истёк', tone: 'rejected' as const, outdated: true };
+  if (!doc.issued_on) return { label: 'Дата неизвестна', tone: 'pending' as const, outdated: true };
   const date = Date.parse(doc.issued_on + 'T00:00:00Z');
   const now = Date.parse(asOf.slice(0, 10) + 'T00:00:00Z');
   if (!Number.isFinite(date) || !Number.isFinite(now) || date > now) return { label: 'Дата требует проверки', tone: 'pending' as const, outdated: true };
-  if (doc.details.valid_until && doc.details.valid_until < asOf.slice(0, 10)) return { label: 'Срок действия истёк', tone: 'rejected' as const, outdated: true };
   if (now - date > item.months * 30.4375 * 86400000) return { label: 'Требует актуализации', tone: 'pending' as const, outdated: true };
   return { label: 'Нужна сверка изменений', tone: 'pending' as const, outdated: false };
 }

@@ -57,10 +57,10 @@ writeFileSync(new URL('buildings.json', out), JSON.stringify(buildings));
 
 const reports = {};
 for (const file of readdirSync(new URL('demo_reports/', seed))) {
-  const { building_slug, engine_version, ...result } = JSON.parse(readFileSync(new URL(`demo_reports/${file}`, seed)));
+  const { building_slug, engine_version, dossier = [], information_as_of, mock_data = false, ...result } = JSON.parse(readFileSync(new URL(`demo_reports/${file}`, seed)));
   const b = buildings.find((x) => x.demo_slug === building_slug);
   if (!b) throw new Error(`demo building ${building_slug} not found`);
-  const at = '2026-10-28T09:00:00Z';
+  const at = information_as_of ? `${information_as_of}T09:00:00Z` : '2026-10-28T09:00:00Z';
   reports[b.id] = {
     id: `demo-${b.id}`,
     kind: 'demo',
@@ -72,6 +72,9 @@ for (const file of readdirSync(new URL('demo_reports/', seed))) {
     refined: result.accuracy_level !== 'low',
     building: { ...b, accuracy: { ...b.accuracy, level: result.accuracy_level } },
     result,
+    dossier,
+    information_as_of: information_as_of || at.slice(0, 10),
+    mock_data,
   };
   copyFileSync(new URL(`demo_pdf/demo-${b.id}.pdf`, seed), new URL(`pdf/demo-${b.id}.pdf`, out));
 }

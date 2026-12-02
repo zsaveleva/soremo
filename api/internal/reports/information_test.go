@@ -5,6 +5,8 @@ import (
 	"errors"
 	"github.com/google/uuid"
 	"github.com/soremo/city/api/internal/auth"
+	"github.com/soremo/city/api/internal/blob"
+	"github.com/soremo/city/api/internal/documents"
 	"github.com/soremo/city/api/internal/store"
 	"testing"
 	"time"
@@ -46,6 +48,25 @@ func TestInformationRequestOwnerOnlyAndPersisted(t *testing.T) {
 	view, err = svc.Get(ctx, id, auth.Principal{UserID: owner})
 	if err != nil || view.InformationRequest != nil {
 		t.Fatal("request not cancelled")
+	}
+}
+
+func TestUnknownPaperDateIsPreservedAndDoesNotIncreaseAccuracy(t *testing.T) {
+	svc, _, owner := setupReport(t, "ready")
+	ctx := context.Background()
+	dsvc := documents.NewService(svc.pool, blob.FS{Dir: t.TempDir()})
+	d, err := dsvc.Upload(ctx, documents.Upload{BuildingID: 1, UserID: owner, Kind: "survey", Data: []byte("%PDF-1.4\n%%EOF"), FileName: "Архив.pdf", Details: store.DocumentDetails{SourceForm: "handwritten", ProviderRole: "owner"}})
+	if err != nil || d.IssuedOn.Valid {
+		t.Fatalf("unknown date not preserved: %+v %v", d.IssuedOn, err)
+	}
+	mustExec(t, svc.pool, `UPDATE documents SET status='accepted' WHERE id=$1`, d.ID)
+	dossier, err := svc.q.ReportDossier(ctx, 1, owner)
+	if err != nil || len(dossier) != 1 || dossier[0].IssuedOn != "" || dossier[0].Details.SourceForm != "handwritten" {
+		t.Fatalf("unknown paper date lost: %+v %v", dossier, err)
+	}
+	stats, err := svc.q.DocumentStatsForBuilding(ctx, 1)
+	if err != nil || stats.Accepted != 1 || len(stats.AcceptedKinds) != 0 {
+		t.Fatalf("undated survey increased accuracy: %+v %v", stats, err)
 	}
 }
 

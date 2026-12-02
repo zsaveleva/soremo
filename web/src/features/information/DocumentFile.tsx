@@ -3,12 +3,16 @@ import { getAccessToken, refreshSession } from '../../api/client';
 import { Button, Modal } from '../../design/components';
 import s from './InformationDossier.module.css';
 
-export function DocumentFile({ id, title, name, mime }: { id: string; title: string; name?: string; mime?: string }) {
+export function DocumentFile({ id, publicPath, title, name, mime, buttonLabel = 'Открыть документ' }: { id?: string; publicPath?: string; title: string; name?: string; mime?: string; buttonLabel?: string }) {
   const [open, setOpen] = useState(false);
   const [url, setURL] = useState('');
   const [error, setError] = useState(false);
   useEffect(() => {
     if (!open) return;
+    if (publicPath?.startsWith('/demo-documents/')) {
+      setURL(import.meta.env.BASE_URL + publicPath.slice(1)); setError(false); return;
+    }
+    if (!id) { setError(true); return; }
     const controller = new AbortController();
     let url = '';
     let stopped = false;
@@ -23,9 +27,9 @@ export function DocumentFile({ id, title, name, mime }: { id: string; title: str
     };
     void load().catch(() => { if (!stopped) setError(true); });
     return () => { stopped = true; controller.abort(); if (url) URL.revokeObjectURL(url); };
-  }, [open, id]);
+  }, [open, id, publicPath]);
   return <>
-    <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>Открыть документ</Button>
+    <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>{buttonLabel}</Button>
     <Modal open={open} title={title} size="lg" onClose={() => setOpen(false)} footer={<Button onClick={() => setOpen(false)}>Закрыть</Button>}>
       {error ? <p role="alert">Документ недоступен. Повторно откройте окно или проверьте вход в аккаунт.</p> : !url ? <p role="status">Загружаем документ…</p> : <>
         {mime === 'application/pdf' ? <iframe className={s.filePreview} src={url} title={`Документ: ${title}`} /> : mime?.startsWith('image/') ? <img className={s.fileImage} src={url} alt={title} /> : <p>Этот формат открывается после скачивания.</p>}
