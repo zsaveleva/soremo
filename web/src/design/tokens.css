@@ -63,10 +63,14 @@
 }
 
 html,
-body,
-#root {
+body {
   height: 100%;
   margin: 0;
+}
+
+/* Корневой блок растёт вместе с документом, чтобы sticky-шапка не упиралась в конец первого экрана. */
+#root {
+  min-height: 100%;
 }
 
 body {
@@ -178,7 +182,7 @@ a:hover {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  html, body, #root { height: auto; }
+  html, body, #root { height: auto; min-height: 0; }
 }
 
 html[data-print='1'],
