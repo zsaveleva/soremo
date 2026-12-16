@@ -41,24 +41,6 @@ func (q *Queries) AcceptedDocuments(ctx context.Context, buildingID int64) ([]Ac
 	return items, nil
 }
 
-const activeReportForBuilding = `-- name: ActiveReportForBuilding :one
-SELECT id FROM reports
-WHERE user_id = $1 AND building_id = $2 AND status IN ('queued', 'running')
-ORDER BY created_at DESC LIMIT 1
-`
-
-type ActiveReportForBuildingParams struct {
-	UserID     uuid.UUID
-	BuildingID int64
-}
-
-func (q *Queries) ActiveReportForBuilding(ctx context.Context, arg ActiveReportForBuildingParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, activeReportForBuilding, arg.UserID, arg.BuildingID)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
-}
-
 const claimJob = `-- name: ClaimJob :one
 UPDATE jobs SET locked_at = now(), attempts = attempts + 1
 WHERE id = (
@@ -97,15 +79,15 @@ func (q *Queries) CompleteJob(ctx context.Context, id int64) error {
 }
 
 const createReport = `-- name: CreateReport :one
-INSERT INTO reports (building_id, user_id, access_id, accuracy_level, engine_version, input_snapshot, status)
+INSERT INTO reports (building_id, user_id, payment_id, accuracy_level, engine_version, input_snapshot, status)
 VALUES ($1, $2, $3, $4, $5, $6, 'queued')
-RETURNING id, building_id, user_id, access_id, accuracy_level, engine_version, input_snapshot, result, status, pdf_key, created_at, finished_at, share_token, shared_at
+RETURNING id, building_id, user_id, access_id, accuracy_level, engine_version, input_snapshot, result, status, pdf_key, created_at, finished_at, share_token, shared_at, payment_id
 `
 
 type CreateReportParams struct {
 	BuildingID    int64
 	UserID        uuid.UUID
-	AccessID      uuid.NullUUID
+	PaymentID     uuid.NullUUID
 	AccuracyLevel string
 	EngineVersion string
 	InputSnapshot []byte
@@ -115,7 +97,7 @@ func (q *Queries) CreateReport(ctx context.Context, arg CreateReportParams) (Rep
 	row := q.db.QueryRow(ctx, createReport,
 		arg.BuildingID,
 		arg.UserID,
-		arg.AccessID,
+		arg.PaymentID,
 		arg.AccuracyLevel,
 		arg.EngineVersion,
 		arg.InputSnapshot,
@@ -136,6 +118,7 @@ func (q *Queries) CreateReport(ctx context.Context, arg CreateReportParams) (Rep
 		&i.FinishedAt,
 		&i.ShareToken,
 		&i.SharedAt,
+		&i.PaymentID,
 	)
 	return i, err
 }
@@ -179,7 +162,7 @@ func (q *Queries) FinishReport(ctx context.Context, arg FinishReportParams) erro
 }
 
 const getReport = `-- name: GetReport :one
-SELECT id, building_id, user_id, access_id, accuracy_level, engine_version, input_snapshot, result, status, pdf_key, created_at, finished_at, share_token, shared_at FROM reports WHERE id = $1
+SELECT id, building_id, user_id, access_id, accuracy_level, engine_version, input_snapshot, result, status, pdf_key, created_at, finished_at, share_token, shared_at, payment_id FROM reports WHERE id = $1
 `
 
 func (q *Queries) GetReport(ctx context.Context, id uuid.UUID) (Report, error) {
@@ -200,12 +183,13 @@ func (q *Queries) GetReport(ctx context.Context, id uuid.UUID) (Report, error) {
 		&i.FinishedAt,
 		&i.ShareToken,
 		&i.SharedAt,
+		&i.PaymentID,
 	)
 	return i, err
 }
 
 const getReportByShareToken = `-- name: GetReportByShareToken :one
-SELECT id, building_id, user_id, access_id, accuracy_level, engine_version, input_snapshot, result, status, pdf_key, created_at, finished_at, share_token, shared_at FROM reports WHERE share_token = $1
+SELECT id, building_id, user_id, access_id, accuracy_level, engine_version, input_snapshot, result, status, pdf_key, created_at, finished_at, share_token, shared_at, payment_id FROM reports WHERE share_token = $1
 `
 
 func (q *Queries) GetReportByShareToken(ctx context.Context, shareToken pgtype.Text) (Report, error) {
@@ -226,6 +210,7 @@ func (q *Queries) GetReportByShareToken(ctx context.Context, shareToken pgtype.T
 		&i.FinishedAt,
 		&i.ShareToken,
 		&i.SharedAt,
+		&i.PaymentID,
 	)
 	return i, err
 }
@@ -261,16 +246,18 @@ func (q *Queries) LatestReportForBuilding(ctx context.Context, arg LatestReportF
 }
 
 const listMyReports = `-- name: ListMyReports :many
-SELECT DISTINCT ON (r.building_id)
+SELECT r.payment_id, coalesce(r.input_snapshot->'order'->>'product', '')::text AS product,
        r.id, r.building_id, r.status, r.accuracy_level, r.created_at, r.finished_at,
        b.address, b.name, b.original_function, b.year_built,
        (SELECT count(*) FROM reports r2 WHERE r2.user_id = r.user_id AND r2.building_id = r.building_id AND r2.status = 'ready')::int AS versions
 FROM reports r JOIN buildings b ON b.id = r.building_id
-WHERE r.user_id = $1 AND r.status <> 'failed'
-ORDER BY r.building_id, r.created_at DESC
+WHERE r.user_id = $1
+ORDER BY r.created_at DESC, r.building_id
 `
 
 type ListMyReportsRow struct {
+	PaymentID        uuid.NullUUID
+	Product          string
 	ID               uuid.UUID
 	BuildingID       int64
 	Status           string
@@ -294,6 +281,8 @@ func (q *Queries) ListMyReports(ctx context.Context, userID uuid.UUID) ([]ListMy
 	for rows.Next() {
 		var i ListMyReportsRow
 		if err := rows.Scan(
+			&i.PaymentID,
+			&i.Product,
 			&i.ID,
 			&i.BuildingID,
 			&i.Status,

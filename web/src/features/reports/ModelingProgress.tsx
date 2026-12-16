@@ -14,7 +14,7 @@ export function ModelingProgress({ b, scenarios }: { b: BuildingCard; scenarios:
     { title: 'Анализируем градостроительный контекст', detail: `Зона ${b.pzz_zone}, участок ${formatArea(b.area_site_m2)}${b.is_okn ? ', объект культурного наследия' : ''}` },
     { title: 'Оцениваем транспортную доступность', detail: `«${b.context.metro_name}», ${formatDistance(b.context.metro_dist_m)}; индекс ${b.context.transit_index} из 100` },
     { title: 'Подбираем функции', detail: `10 функций в каталоге, в отчёт попадут ${scenarios} с лучшей оценкой` },
-    { title: 'Считаем экономику', detail: 'Капвложения, выручка и окупаемость по ставкам Петербурга 2026 года' },
+    { title: 'Считаем экономику', detail: 'Капвложения, выручка и окупаемость по демонстрационным ставкам' },
   ];
   const [shown, setShown] = useState(1);
   useEffect(() => {
@@ -40,7 +40,7 @@ export function ModelingProgress({ b, scenarios }: { b: BuildingCard; scenarios:
           </li>
         ))}
       </ol>
-      <p className={s.note}>Расчёт занимает 3–8 секунд. Отчёт сохранится в кабинете, страницу можно закрыть.</p>
+      <p className={s.note}>Обычный срок — 1–2 дня после получения данных. В демо подготовка ускорена. Отчёт сохранится в кабинете, страницу можно закрыть.</p>
     </div>
   );
 }

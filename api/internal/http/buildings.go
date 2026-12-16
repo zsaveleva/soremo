@@ -125,6 +125,9 @@ func (h *buildingsHandler) get(w http.ResponseWriter, r *http.Request) {
 	}
 	if p, ok := principal(r); ok {
 		card.MyReportID = h.reports.LatestFor(r.Context(), p.UserID, id)
+	} else if !card.IsDemo {
+		writeJSON(w, http.StatusOK, map[string]any{"id": id, "name": card.Name, "address": card.Address, "center": card.Center, "is_demo": false, "locked": true})
+		return
 	}
 	writeJSON(w, http.StatusOK, card)
 }

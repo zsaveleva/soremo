@@ -1,3 +1,4 @@
+import type { OrderData } from './orders';
 // Порт MockEngine (api/internal/engine/mock.go) для демо-версии без сервера.
 // Те же каталог функций, формулы оценки, поправки для ОКН и диапазоны по точности.
 // Детерминированный разброс считается другим хэшем, поэтому числа немного
@@ -6,9 +7,9 @@ import type { AccuracyLevel, BuildingCard, EngineOutput, Scenario, TEPValues } f
 
 import { annotateStatic } from './staticAnalysis';
 
-export const ENGINE_VERSION = 'mock-1.1-browser';
+export const ENGINE_VERSION = 'mock-1.2-browser';
 
-type In = { b: BuildingCard; level: AccuracyLevel };
+type In = { order?: OrderData; b: BuildingCard; level: AccuracyLevel };
 
 type Profile = {
   code: string;
@@ -214,7 +215,7 @@ function build(i: In, p: Profile): Scenario {
   after.parking = Math.round((after.area_rentable_m2 / 1000) * p.parkingPer1k);
   const before: TEPValues = {
     area_total_m2: round10(b.area_total_m2),
-    area_rentable_m2: round10(b.area_total_m2 * 0.35 * unit(b.id, 'occupied')),
+    area_rentable_m2: i.order?.rentable_m2 ?? round10(b.area_total_m2 * 0.35 * unit(b.id, 'occupied')),
     floors: b.floors,
     parking: 0,
   };
@@ -229,7 +230,7 @@ function build(i: In, p: Profile): Scenario {
     description += ' Фасады и предмет охраны сохраняются, новые элементы — только внутри здания.';
     risks[risks.length - 1] = 'Согласование работ в объекте культурного наследия с КГИОП удлиняет подготовку на 6–12 месяцев.';
   }
-  if (i.level === 'low') risks[0] = 'Техническое состояние неизвестно: капвложения могут отличаться от расчёта на четверть в обе стороны.';
+  if (!i.order && i.level === 'low') risks[0] = 'Техническое состояние неизвестно: капвложения могут отличаться от расчёта на четверть в обе стороны.';
 
   return {
     title: p.title,
@@ -296,20 +297,18 @@ function summary(i: In, sc: Scenario[]) {
   return s;
 }
 
-export const METHODOLOGY =
-  'Модель оценивает 137 характеристик здания и его окружения, сгруппированных в восемь блоков: конструкция и объёмно-планировочные решения, техническое состояние, участок и градостроительные ограничения, правовой режим и охранные обязательства, транспорт, социальная инфраструктура, коммерческое окружение, рыночные ставки по функциям. Исходные данные — OpenStreetMap, Правила землепользования и застройки Санкт-Петербурга, перечень объектов культурного наследия, открытые данные о ставках аренды и стоимости строительства, а также документы, загруженные пользователем и принятые после проверки. Экономика — укрупнённая оценка в ценах 2026 года без НДС; срок окупаемости простой, без дисконтирования.';
+export const METHODOLOGY = 'Демонстрационный расчёт по правилам. Для сравнения вариантов используются характеристики здания и окружения, примерные ставки аренды и затраты. Часть данных смоделирована. Окупаемость показана без дисконтирования.';
 
-export function assess(b: BuildingCard, level: AccuracyLevel): EngineOutput {
-  const i: In = { b, level };
+export function assess(b: BuildingCard, level: AccuracyLevel, order?: OrderData): EngineOutput {
+  const i: In = { b, level, order };
   const ranked = CATALOGUE.map((p) => ({ p, score: p.score(i) + (unit(b.id, p.code) - 0.5) * 6 })).sort((x, y) => y.score - x.score);
-  const scenarios = ranked.slice(0, SCENARIO_COUNT[level]).map((r) => build(i, r.p));
+  const scenarios = ranked.slice(0, order ? (order.product === 'extended' ? 4 : 2) : SCENARIO_COUNT[level]).map((r) => build(i, r.p));
   const warnings: string[] = [];
   if (b.is_okn)
     warnings.push('Здание — объект культурного наследия. Работы на фасадах и в предмете охраны требуют задания и согласования КГИОП; сроки и капвложения в отчёте это учитывают.');
-  if (level === 'low')
-    warnings.push('Низкая точность: техническое состояние здания не известно, капвложения оценены по аналогам. Загрузите техническое обследование, чтобы получить четыре сценария и точечные значения.');
+  if (order) warnings.push('Техническое состояние и арендопригодную площадь указал заказчик. Перед принятием решения проверьте данные по документам и на месте.');
   warnings.push('Демо-версия: расчёт выполнен в браузере тем же набором правил, что и на сервере.');
-  return annotateStatic(b, { summary: summary(i, scenarios), scenarios, methodology: METHODOLOGY, accuracy_level: level, warnings });
+  return annotateStatic(b, { summary: summary(i, scenarios), scenarios, methodology: METHODOLOGY, accuracy_level: level, warnings }, order?.condition);
 }
 
 /** Время расчёта, как у серверной заглушки: 3–8 секунд по id здания. */

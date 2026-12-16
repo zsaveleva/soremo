@@ -70,7 +70,7 @@ var fieldMessages = map[string]string{
 	"company_name.max":    "Сократите название до 200 символов",
 	"phone.max":           "Укажите телефон цифрами, начиная с +7",
 	"token.required":      "Откройте ссылку из письма целиком",
-	"package_id.required": "Выберите пакет",
+	"package_id.required": "Выберите формат отчёта",
 }
 
 // decode reads a JSON body and validates it; on failure it writes the error and returns false.

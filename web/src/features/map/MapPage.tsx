@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, CircleUserRound, List, SlidersHorizontal } from 'lucide-react';
 import { useBuilding } from '../../api/queries';
-import type { BuildingCard } from '../../api/types';
 import { BottomSheet, ButtonLink, Icon, Panel } from '../../design/components';
 import { Logo } from '../../design/Logo';
 import { MOBILE, useMediaQuery } from '../../lib/useMediaQuery';
@@ -15,7 +14,6 @@ import { Legend } from './Legend';
 import { ObjectList } from './ObjectList';
 import { ObjectActions, ObjectPanelBody, ObjectTitle } from './ObjectPanel';
 import { DEFAULT_FILTERS, activeFilterCount, type Filters } from './useBuildings';
-import { useStartModelling } from '../reports/useStartModelling';
 import s from './MapPage.module.css';
 
 type Drawer = 'filters' | 'list' | 'about' | null;
@@ -32,7 +30,6 @@ export function MapPage() {
 
   const selected = params.get('b') ? Number(params.get('b')) : null;
   const { data: card } = useBuilding(selected);
-  const { start, pending } = useStartModelling();
 
   const select = useCallback(
     (id: number | null) => {
@@ -60,7 +57,6 @@ export function MapPage() {
 
   const toggle = (d: Drawer) => setDrawer((cur) => (cur === d ? null : d));
   const nFilters = activeFilterCount(filters);
-  const onModel = (b: BuildingCard) => start(b.id);
 
   const panel =
     selected !== null &&
@@ -70,7 +66,7 @@ export function MapPage() {
         labelledBy="object-title"
         title={<ObjectTitle id={selected} />}
         onClose={() => select(null)}
-        footer={<ObjectActions b={card} onModel={onModel} modelling={pending} />}
+        footer={<ObjectActions b={card} />}
       >
         <ObjectPanelBody id={selected} />
       </BottomSheet>
@@ -80,7 +76,7 @@ export function MapPage() {
         labelledBy="object-title"
         title={<ObjectTitle id={selected} />}
         onClose={() => select(null)}
-        footer={<ObjectActions b={card} onModel={onModel} modelling={pending} />}
+        footer={<ObjectActions b={card} />}
       >
         <ObjectPanelBody id={selected} />
       </Panel>

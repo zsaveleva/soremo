@@ -14,11 +14,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/soremo/city/api/internal/access"
 	"github.com/soremo/city/api/internal/auth"
 	"github.com/soremo/city/api/internal/buildings"
 	"github.com/soremo/city/api/internal/engine"
-	"github.com/soremo/city/api/internal/jobs"
 	"github.com/soremo/city/api/internal/store"
 )
 
@@ -44,52 +42,6 @@ type Service struct {
 
 func NewService(pool *pgxpool.Pool, e engine.ScenarioEngine, b *buildings.Service) *Service {
 	return &Service{pool: pool, q: store.New(pool), engine: e, buildings: b}
-}
-
-// Start queues a modelling run. The quota is charged in the same transaction
-// as the report is created (ТЗ 8.4); a run already in progress is reused.
-func (s *Service) Start(ctx context.Context, user uuid.UUID, buildingID int64) (uuid.UUID, error) {
-	card, err := s.buildings.Get(ctx, buildingID)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	if active, err := s.q.ActiveReportForBuilding(ctx, store.ActiveReportForBuildingParams{UserID: user, BuildingID: buildingID}); err == nil {
-		return active, nil
-	}
-	docs, err := s.q.AcceptedDocuments(ctx, buildingID)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	kinds := make([]string, 0, len(docs))
-	engineDocs := make([]engine.Document, 0, len(docs))
-	for _, d := range docs {
-		kinds = append(kinds, d.Kind)
-		engineDocs = append(engineDocs, engine.Document{Kind: d.Kind, IssuedOn: d.IssuedOn.Time})
-	}
-	in := InputFor(card, engineDocs, engine.AccuracyFor(kinds))
-	snapshot, err := json.Marshal(in)
-	if err != nil {
-		return uuid.Nil, err
-	}
-
-	var id uuid.UUID
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		accessID, err := access.Consume(ctx, q, user, buildingID)
-		if err != nil {
-			return err
-		}
-		r, err := q.CreateReport(ctx, store.CreateReportParams{
-			BuildingID: buildingID, UserID: user, AccessID: uuid.NullUUID{UUID: accessID, Valid: true},
-			AccuracyLevel: string(in.AccuracyLevel), EngineVersion: s.engine.Version(), InputSnapshot: snapshot,
-		})
-		if err != nil {
-			return err
-		}
-		id = r.ID
-		return jobs.Enqueue(ctx, q, JobRun, map[string]string{"report_id": r.ID.String()})
-	})
-	return id, err
 }
 
 // InputFor builds the engine input from a building card. The same input is
@@ -261,6 +213,11 @@ func (s *Service) view(ctx context.Context, r store.Report) (View, error) {
 		EngineVersion: r.EngineVersion, CreatedAt: r.CreatedAt.Time,
 		Refined: r.AccuracyLevel != string(engine.AccuracyLow), Building: card,
 	}
+	var in engine.EngineInput
+	if err := json.Unmarshal(r.InputSnapshot, &in); err != nil {
+		return View{}, err
+	}
+	v.Order = in.Order
 	if r.FinishedAt.Valid {
 		t := r.FinishedAt.Time
 		v.FinishedAt = &t
@@ -271,10 +228,6 @@ func (s *Service) view(ctx context.Context, r store.Report) (View, error) {
 			return View{}, err
 		}
 		// Отчёты прежних версий модели получают пояснения по тем же входным данным.
-		var in engine.EngineInput
-		if err := json.Unmarshal(r.InputSnapshot, &in); err != nil {
-			return View{}, err
-		}
 		if in.Zones == nil {
 			in.Zones = card.EngineZones()
 			in.ZonesDemo = card.Zones != nil && card.Zones.Demo
@@ -295,6 +248,8 @@ func (s *Service) view(ctx context.Context, r store.Report) (View, error) {
 }
 
 type MyReport struct {
+	Product          string     `json:"product,omitempty"`
+	OrderID          string     `json:"order_id,omitempty"`
 	ID               uuid.UUID  `json:"id"`
 	BuildingID       int64      `json:"building_id"`
 	Address          string     `json:"address"`
@@ -315,8 +270,11 @@ func (s *Service) Mine(ctx context.Context, user uuid.UUID) ([]MyReport, error) 
 	}
 	out := make([]MyReport, 0, len(rows))
 	for _, r := range rows {
-		m := MyReport{ID: r.ID, BuildingID: r.BuildingID, Address: r.Address, OriginalFunction: r.OriginalFunction,
+		m := MyReport{Product: r.Product, ID: r.ID, BuildingID: r.BuildingID, Address: r.Address, OriginalFunction: r.OriginalFunction,
 			YearBuilt: r.YearBuilt, Status: r.Status, AccuracyLevel: r.AccuracyLevel, CreatedAt: r.CreatedAt.Time, Versions: r.Versions}
+		if r.PaymentID.Valid {
+			m.OrderID = r.PaymentID.UUID.String()
+		}
 		if r.Name.Valid {
 			m.Name = &r.Name.String
 		}

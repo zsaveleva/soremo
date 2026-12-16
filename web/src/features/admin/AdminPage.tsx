@@ -1,3 +1,4 @@
+import { products, type Product } from '../../api/orders';
 import { useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -224,7 +225,7 @@ function Payments() {
   const { data } = useQuery({
     queryKey: ['admin', 'payments'],
     queryFn: () =>
-      api<{ id: string; amount_rub: number; status: string; provider: string; created_at: string; email: string; company_name: string | null; objects_limit: number | null; months: number }[]>(
+      api<{ id: string; product: Product | 'legacy'; amount_rub: number; status: string; provider: string; created_at: string; email: string; company_name: string | null; objects_limit: number | null; months: number }[]>(
         '/admin/payments',
       ),
   });
@@ -242,7 +243,7 @@ function Payments() {
         columns={[
           { key: 'c', header: 'Дата', width: '108px', render: (p) => formatDateShort(p.created_at) },
           { key: 'e', header: 'Пользователь', render: (p) => <span className={s.cell}>{p.email}{p.company_name && <span className={s.sub}>{p.company_name}</span>}</span> },
-          { key: 'k', header: 'Пакет', render: (p) => `${formatObjects(p.objects_limit)}, ${formatMonths(p.months)}` },
+          { key: 'k', header: 'Заказ', render: (p) => p.product && p.product !== 'legacy' ? products[p.product] : `${formatObjects(p.objects_limit)}, ${formatMonths(p.months)}` },
           { key: 's', header: 'Статус', render: (p) => (p.status === 'succeeded' ? <Badge tone="accepted">Проведён</Badge> : p.status === 'pending' ? <Badge tone="pending">Не оплачен</Badge> : <Badge tone="rejected">Отказ</Badge>) },
           { key: 'a', header: 'Сумма', numeric: true, render: (p) => formatRub(p.amount_rub) },
         ]}

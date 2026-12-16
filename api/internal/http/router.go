@@ -54,7 +54,7 @@ func NewRouter(d Deps) http.Handler {
 	rh := &reportsHandler{svc: d.Reports, demo: d.Demo, pdf: d.PDF, q: d.Queries}
 	demo := &demoHandler{demo: d.Demo, q: d.Queries}
 	ah := &authHandler{auth: d.Auth, access: d.Access, q: d.Queries, dev: d.Dev, showLinks: d.ShowLinks}
-	acc := &accessHandler{svc: d.Access}
+	acc := &accessHandler{svc: d.Access, reports: d.Reports}
 	dh := &documentsHandler{svc: d.Documents, buildings: d.Buildings, q: d.Queries}
 	oh := &objectsHandler{requests: d.Requests, geo: d.Geocoder, q: d.Queries}
 	adm := &adminHandler{q: d.Queries, docs: d.Documents, requests: d.Requests}
@@ -98,7 +98,7 @@ func NewRouter(d Deps) http.Handler {
 			r.Post("/checkout", acc.checkout)
 			r.Post("/payments/{id}/confirm", acc.confirm)
 			r.Get("/access/current", acc.current)
-			r.Post("/buildings/{id}/reports", rh.start)
+			r.Post("/reports/{id}/retry", rh.retry)
 			r.Get("/reports/{id}/pdf", rh.pdfFile)
 			r.Post("/reports/{id}/share", rh.share)
 			r.Post("/reports/{id}/information-request", rh.requestInformation)

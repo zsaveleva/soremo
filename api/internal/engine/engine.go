@@ -38,7 +38,7 @@ func AccuracyFor(acceptedKinds []string) AccuracyLevel {
 	return level
 }
 
-// ScenarioCount is the number of scenarios a report has at each accuracy level.
+// ScenarioCount preserves the accuracy-based counts of legacy reports.
 func ScenarioCount(l AccuracyLevel) int {
 	switch l {
 	case AccuracyHigh:
@@ -90,7 +90,13 @@ type Document struct {
 	IssuedOn time.Time `json:"issued_on"`
 }
 
+type OrderData struct {
+	Product    string  `json:"product"`
+	Condition  string  `json:"condition"`
+	RentableM2 float64 `json:"rentable_m2"`
+}
 type EngineInput struct {
+	Order         *OrderData    `json:"order,omitempty"`
 	Building      Building      `json:"building"`
 	Context       Context       `json:"context"`
 	Documents     []Document    `json:"documents"`

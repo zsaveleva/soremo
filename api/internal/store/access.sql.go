@@ -12,20 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const addAccessObject = `-- name: AddAccessObject :exec
-INSERT INTO access_objects (access_id, building_id) VALUES ($1, $2)
-`
-
-type AddAccessObjectParams struct {
-	AccessID   uuid.UUID
-	BuildingID int64
-}
-
-func (q *Queries) AddAccessObject(ctx context.Context, arg AddAccessObjectParams) error {
-	_, err := q.db.Exec(ctx, addAccessObject, arg.AccessID, arg.BuildingID)
-	return err
-}
-
 const completePayment = `-- name: CompletePayment :exec
 UPDATE payments SET status = 'succeeded', access_id = $2 WHERE id = $1
 `
@@ -40,74 +26,26 @@ func (q *Queries) CompletePayment(ctx context.Context, arg CompletePaymentParams
 	return err
 }
 
-const copyAccessObjects = `-- name: CopyAccessObjects :exec
-INSERT INTO access_objects (access_id, building_id, first_used_at)
-SELECT $1::uuid, building_id, first_used_at FROM access_objects WHERE access_id = $2::uuid
-ON CONFLICT DO NOTHING
-`
-
-type CopyAccessObjectsParams struct {
-	NewAccess uuid.UUID
-	OldAccess uuid.UUID
-}
-
-func (q *Queries) CopyAccessObjects(ctx context.Context, arg CopyAccessObjectsParams) error {
-	_, err := q.db.Exec(ctx, copyAccessObjects, arg.NewAccess, arg.OldAccess)
-	return err
-}
-
-const createAccess = `-- name: CreateAccess :one
-INSERT INTO accesses (user_id, package_id, objects_limit, objects_used, starts_at, ends_at, status)
-VALUES ($1, $2, $3, $4, $5, $6, 'active')
-RETURNING id, user_id, package_id, objects_limit, objects_used, starts_at, ends_at, status
-`
-
-type CreateAccessParams struct {
-	UserID       uuid.UUID
-	PackageID    int32
-	ObjectsLimit pgtype.Int4
-	ObjectsUsed  int32
-	StartsAt     pgtype.Timestamptz
-	EndsAt       pgtype.Timestamptz
-}
-
-func (q *Queries) CreateAccess(ctx context.Context, arg CreateAccessParams) (Access, error) {
-	row := q.db.QueryRow(ctx, createAccess,
-		arg.UserID,
-		arg.PackageID,
-		arg.ObjectsLimit,
-		arg.ObjectsUsed,
-		arg.StartsAt,
-		arg.EndsAt,
-	)
-	var i Access
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.PackageID,
-		&i.ObjectsLimit,
-		&i.ObjectsUsed,
-		&i.StartsAt,
-		&i.EndsAt,
-		&i.Status,
-	)
-	return i, err
-}
-
 const createPayment = `-- name: CreatePayment :one
-INSERT INTO payments (user_id, package_id, amount_rub, status, provider)
-VALUES ($1, $2, $3, 'pending', 'mock')
-RETURNING id, user_id, package_id, access_id, amount_rub, status, provider, created_at
+INSERT INTO payments (user_id, package_id, amount_rub, status, provider, order_items)
+VALUES ($1, $2, $3, 'pending', 'mock', $4)
+RETURNING id, user_id, package_id, access_id, amount_rub, status, provider, created_at, order_items
 `
 
 type CreatePaymentParams struct {
-	UserID    uuid.UUID
-	PackageID int32
-	AmountRub int64
+	UserID     uuid.UUID
+	PackageID  int32
+	AmountRub  int64
+	OrderItems []byte
 }
 
 func (q *Queries) CreatePayment(ctx context.Context, arg CreatePaymentParams) (Payment, error) {
-	row := q.db.QueryRow(ctx, createPayment, arg.UserID, arg.PackageID, arg.AmountRub)
+	row := q.db.QueryRow(ctx, createPayment,
+		arg.UserID,
+		arg.PackageID,
+		arg.AmountRub,
+		arg.OrderItems,
+	)
 	var i Payment
 	err := row.Scan(
 		&i.ID,
@@ -118,45 +56,7 @@ func (q *Queries) CreatePayment(ctx context.Context, arg CreatePaymentParams) (P
 		&i.Status,
 		&i.Provider,
 		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const expireAccesses = `-- name: ExpireAccesses :exec
-UPDATE accesses SET status = 'expired' WHERE user_id = $1 AND status = 'active'
-`
-
-func (q *Queries) ExpireAccesses(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, expireAccesses, userID)
-	return err
-}
-
-const expireOverdueAccesses = `-- name: ExpireOverdueAccesses :exec
-UPDATE accesses SET status = 'expired' WHERE status = 'active' AND ends_at <= now()
-`
-
-func (q *Queries) ExpireOverdueAccesses(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, expireOverdueAccesses)
-	return err
-}
-
-const getAccessForUpdate = `-- name: GetAccessForUpdate :one
-SELECT id, user_id, package_id, objects_limit, objects_used, starts_at, ends_at, status FROM accesses WHERE user_id = $1 AND status = 'active' AND ends_at > now()
-ORDER BY starts_at DESC LIMIT 1 FOR UPDATE
-`
-
-func (q *Queries) GetAccessForUpdate(ctx context.Context, userID uuid.UUID) (Access, error) {
-	row := q.db.QueryRow(ctx, getAccessForUpdate, userID)
-	var i Access
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.PackageID,
-		&i.ObjectsLimit,
-		&i.ObjectsUsed,
-		&i.StartsAt,
-		&i.EndsAt,
-		&i.Status,
+		&i.OrderItems,
 	)
 	return i, err
 }
@@ -198,7 +98,7 @@ func (q *Queries) GetCurrentAccess(ctx context.Context, userID uuid.UUID) (GetCu
 }
 
 const getPackage = `-- name: GetPackage :one
-SELECT id, objects_limit, months, price_rub, is_active FROM packages WHERE id = $1 AND is_active
+SELECT id, objects_limit, months, price_rub, is_active, product FROM packages WHERE id = $1 AND is_active AND product <> 'legacy'
 `
 
 func (q *Queries) GetPackage(ctx context.Context, id int32) (Package, error) {
@@ -210,12 +110,13 @@ func (q *Queries) GetPackage(ctx context.Context, id int32) (Package, error) {
 		&i.Months,
 		&i.PriceRub,
 		&i.IsActive,
+		&i.Product,
 	)
 	return i, err
 }
 
 const getPaymentForUpdate = `-- name: GetPaymentForUpdate :one
-SELECT id, user_id, package_id, access_id, amount_rub, status, provider, created_at FROM payments WHERE id = $1 AND user_id = $2 FOR UPDATE
+SELECT id, user_id, package_id, access_id, amount_rub, status, provider, created_at, order_items FROM payments WHERE id = $1 AND user_id = $2 FOR UPDATE
 `
 
 type GetPaymentForUpdateParams struct {
@@ -235,37 +136,13 @@ func (q *Queries) GetPaymentForUpdate(ctx context.Context, arg GetPaymentForUpda
 		&i.Status,
 		&i.Provider,
 		&i.CreatedAt,
+		&i.OrderItems,
 	)
 	return i, err
 }
 
-const hasAccessObject = `-- name: HasAccessObject :one
-SELECT EXISTS (SELECT 1 FROM access_objects WHERE access_id = $1 AND building_id = $2)
-`
-
-type HasAccessObjectParams struct {
-	AccessID   uuid.UUID
-	BuildingID int64
-}
-
-func (q *Queries) HasAccessObject(ctx context.Context, arg HasAccessObjectParams) (bool, error) {
-	row := q.db.QueryRow(ctx, hasAccessObject, arg.AccessID, arg.BuildingID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
-const incrementObjectsUsed = `-- name: IncrementObjectsUsed :exec
-UPDATE accesses SET objects_used = objects_used + 1 WHERE id = $1
-`
-
-func (q *Queries) IncrementObjectsUsed(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, incrementObjectsUsed, id)
-	return err
-}
-
 const listPackages = `-- name: ListPackages :many
-SELECT id, objects_limit, months, price_rub, is_active FROM packages WHERE is_active ORDER BY objects_limit NULLS LAST, months
+SELECT id, objects_limit, months, price_rub, is_active, product FROM packages WHERE is_active AND product <> 'legacy' ORDER BY price_rub
 `
 
 func (q *Queries) ListPackages(ctx context.Context) ([]Package, error) {
@@ -283,6 +160,7 @@ func (q *Queries) ListPackages(ctx context.Context) ([]Package, error) {
 			&i.Months,
 			&i.PriceRub,
 			&i.IsActive,
+			&i.Product,
 		); err != nil {
 			return nil, err
 		}
@@ -296,7 +174,7 @@ func (q *Queries) ListPackages(ctx context.Context) ([]Package, error) {
 
 const listPayments = `-- name: ListPayments :many
 SELECT p.id, p.amount_rub, p.status, p.provider, p.created_at, u.email, u.company_name,
-       pk.objects_limit, pk.months
+       pk.objects_limit, pk.months, pk.product
 FROM payments p JOIN users u ON u.id = p.user_id JOIN packages pk ON pk.id = p.package_id
 ORDER BY p.created_at DESC LIMIT 500
 `
@@ -311,6 +189,7 @@ type ListPaymentsRow struct {
 	CompanyName  pgtype.Text
 	ObjectsLimit pgtype.Int4
 	Months       int32
+	Product      string
 }
 
 func (q *Queries) ListPayments(ctx context.Context) ([]ListPaymentsRow, error) {
@@ -332,6 +211,7 @@ func (q *Queries) ListPayments(ctx context.Context) ([]ListPaymentsRow, error) {
 			&i.CompanyName,
 			&i.ObjectsLimit,
 			&i.Months,
+			&i.Product,
 		); err != nil {
 			return nil, err
 		}

@@ -40,6 +40,9 @@ func (s *Service) PreviewVariant(ctx context.Context, id, user uuid.UUID, input 
 	if err != nil {
 		return engine.Scenario{}, err
 	}
+	if r.PaymentID.Valid {
+		return engine.Scenario{}, ErrForbidden
+	}
 	if r.Status != "ready" {
 		return engine.Scenario{}, ErrNotReady
 	}

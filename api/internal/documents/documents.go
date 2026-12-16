@@ -21,7 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/soremo/city/api/internal/blob"
-	"github.com/soremo/city/api/internal/engine"
+
 	"github.com/soremo/city/api/internal/store"
 )
 
@@ -183,13 +183,8 @@ func (s *Service) Review(ctx context.Context, id, reviewer uuid.UUID, accepted b
 		var text string
 		link := pgtype.Text{String: fmt.Sprintf("/map?b=%d", d.BuildingID), Valid: true}
 		if accepted {
-			st, err := q.DocumentStatsForBuilding(ctx, d.BuildingID)
-			if err != nil {
-				return err
-			}
-			level := map[engine.AccuracyLevel]string{engine.AccuracyLow: "≈30%", engine.AccuracyMid: "≈60%", engine.AccuracyHigh: "≈85%"}[engine.AccuracyFor(st.AcceptedKinds)]
 			k := kindName[d.Kind]
-			text = fmt.Sprintf("%s по адресу %s %s. Точность отчёта — %s, пересчёт бесплатный.", k[0], b.Address, k[1], level)
+			text = fmt.Sprintf("%s по адресу %s %s.", k[0], b.Address, k[1])
 			if r, err := q.LatestReportForBuilding(ctx, store.LatestReportForBuildingParams{UserID: d.UserID, BuildingID: d.BuildingID}); err == nil {
 				link.String = "/reports/" + r.ID.String()
 			}

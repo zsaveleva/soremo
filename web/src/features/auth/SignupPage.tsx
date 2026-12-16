@@ -56,7 +56,7 @@ export function SignupPage() {
   return (
     <AuthLayout
       title="Регистрация"
-      lead="Карта и три примера отчётов открыты и без регистрации. Аккаунт нужен, чтобы выбрать пакет, моделировать объекты и загружать документы."
+      lead="После регистрации вы бесплатно увидите характеристики зданий и доступные документы, сможете загрузить свои материалы и заказать отчёт."
     >
       <form className={s.form} onSubmit={onSubmit} noValidate>
         <Field label="Email" error={errors.email?.message}>

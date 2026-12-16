@@ -6,9 +6,9 @@ import { Lock } from 'lucide-react';
 import { TopBar } from '../../app/TopBar';
 import { api, ApiError } from '../../api/client';
 import { Button, ButtonLink, Field, Icon, Input } from '../../design/components';
-import { formatMonths, formatObjects, formatRub } from '../../lib/format';
-import { useSession } from '../auth/session';
-import type { Package } from './usePackages';
+import { formatRub } from '../../lib/format';
+import { useQueryClient } from '@tanstack/react-query';
+import { products, type Package } from '../../api/orders';
 import s from './CheckoutPage.module.css';
 
 const digits = (v: string) => v.replace(/\D/g, '');
@@ -23,9 +23,9 @@ type Form = z.infer<typeof schema>;
 
 export function CheckoutPage() {
   const { paymentId } = useParams();
-  const pkg = (useLocation().state as { pkg?: Package } | null)?.pkg;
+  const { pkg, addresses } = (useLocation().state as { pkg?: Package; addresses?: string[] } | null) ?? {};
   const navigate = useNavigate();
-  const { reload } = useSession();
+  const client = useQueryClient();
   const {
     register,
     handleSubmit,
@@ -36,9 +36,10 @@ export function CheckoutPage() {
 
   const onSubmit = handleSubmit(async (card) => {
     try {
-      await api(`/payments/${paymentId}/confirm`, { method: 'POST', json: { card_mock: card } });
-      reload();
-      navigate('/checkout/done', { replace: true, state: { pkg } });
+      const result = await api<{ report_ids: string[] }>(`/payments/${paymentId}/confirm`, { method: 'POST', json: { card_mock: card } });
+      void client.invalidateQueries({ queryKey: ['my-reports'] });
+      void client.invalidateQueries({ queryKey: ['building'] });
+      navigate(result.report_ids.length === 5 ? `/portfolio/${paymentId}` : `/reports/${result.report_ids[0]}`, { replace: true });
     } catch (e) {
       if (e instanceof ApiError && Object.keys(e.fields).length)
         Object.entries(e.fields).forEach(([k, m]) => setError(k as keyof Form, { message: m }));
@@ -46,15 +47,15 @@ export function CheckoutPage() {
     }
   });
 
-  if (!pkg)
+  if (!pkg?.product)
     return (
       <>
         <TopBar />
         <main className={s.page}>
           <h1 className={s.title}>Оплата</h1>
-          <p className={s.lead}>Сессия оплаты устарела. Выберите пакет ещё раз.</p>
+          <p className={s.lead}>Сессия оплаты устарела. Оформите заказ заново.</p>
           <ButtonLink to="/pricing" variant="primary">
-            К пакетам
+            К выбору отчёта
           </ButtonLink>
         </main>
       </>
@@ -66,9 +67,10 @@ export function CheckoutPage() {
       <main className={s.page}>
         <h1 className={s.title}>Оплата</h1>
         <p className={s.lead}>
-          Пакет на {formatObjects(pkg.objects_limit)}, {formatMonths(pkg.months)}. Доступ откроется сразу после оплаты.
+          {products[pkg.product]}. {pkg.product === 'portfolio' ? 'Сравнение будет полным, когда готовы все пять отчётов.' : 'Срок подготовки — 1–2 дня после получения данных.'}
         </p>
-        <p className={s.lead}>Оплачивается базовый пакет моделирования. Получение официальных документов и сведений о сетях согласуется отдельно по запросу и в эту сумму не входит.</p>
+        <ul>{addresses?.map((address, i) => <li key={i}>{address}</li>)}</ul>
+        <p className={s.lead}>Демо-оплата без списания денег. Используйте тестовую карту 4242 4242 4242 4242, любой будущий срок и три цифры CVC.</p>
         <form className={s.form} onSubmit={onSubmit} noValidate>
           <Field label="Номер карты" error={errors.number?.message}>
             {(p) => (
@@ -123,36 +125,9 @@ export function CheckoutPage() {
           </Button>
           <p className={s.note}>
             <Icon as={Lock} size={16} />
-            Демо-версия: оплата имитируется, деньги не списываются. Подойдёт любая карта с корректным номером, например
-            4242 4242 4242 4242; карта 4000 0000 0000 0002 показывает отказ банка.
+            Не вводите данные настоящей карты. Для проверки отказа банка используйте 4000 0000 0000 0002.
           </p>
         </form>
-      </main>
-    </>
-  );
-}
-
-export function CheckoutDonePage() {
-  const pkg = (useLocation().state as { pkg?: Package } | null)?.pkg;
-  const { access } = useSession();
-  return (
-    <>
-      <TopBar />
-      <main className={s.page}>
-        <h1 className={s.title}>Доступ открыт</h1>
-        <p className={s.lead}>
-          {pkg ? `Пакет на ${formatObjects(pkg.objects_limit)}` : 'Пакет'}
-          {access ? ` действует до ${new Date(access.ends_at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.
-          Выберите объект на карте и нажмите «Смоделировать сценарии».
-        </p>
-        <div className={s.actions}>
-          <ButtonLink to="/" variant="primary" size="lg">
-            К карте
-          </ButtonLink>
-          <ButtonLink to="/account" variant="ghost" size="lg">
-            В кабинет
-          </ButtonLink>
-        </div>
       </main>
     </>
   );

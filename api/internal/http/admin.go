@@ -184,6 +184,7 @@ func (h *adminHandler) payments(w http.ResponseWriter, r *http.Request) {
 		Company      *string   `json:"company_name"`
 		ObjectsLimit *int32    `json:"objects_limit"`
 		Months       int32     `json:"months"`
+		Product      string    `json:"product"`
 	}
 	out := make([]p, 0, len(rows))
 	for _, x := range rows {
@@ -192,7 +193,7 @@ func (h *adminHandler) payments(w http.ResponseWriter, r *http.Request) {
 			v := x.ObjectsLimit.Int32
 			lim = &v
 		}
-		out = append(out, p{x.ID, x.AmountRub, x.Status, x.Provider, x.CreatedAt.Time, x.Email, textOrNil(x.CompanyName), lim, x.Months})
+		out = append(out, p{x.ID, x.AmountRub, x.Status, x.Provider, x.CreatedAt.Time, x.Email, textOrNil(x.CompanyName), lim, x.Months, x.Product})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

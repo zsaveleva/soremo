@@ -1,4 +1,4 @@
-// Command seed loads cities, buildings, packages and the dev admin into the database.
+// Command seed loads cities, buildings and the dev admin into the database.
 package main
 
 import (
@@ -51,19 +51,6 @@ type seedFeature struct {
 		CommercialDensity int32   `json:"commercial_density"`
 		BusinessActivity  int32   `json:"business_activity"`
 	} `json:"properties"`
-}
-
-// Цены пакетов, ₽ (ТЗ, раздел 7.5). nil — пакет «Все объекты».
-var packages = []struct {
-	limit  *int32
-	months int32
-	price  int64
-}{
-	{ptr(1), 1, 25_000},
-	{ptr(5), 1, 90_000}, {ptr(5), 3, 120_000},
-	{ptr(25), 1, 250_000}, {ptr(25), 3, 320_000}, {ptr(25), 6, 420_000},
-	{ptr(100), 3, 700_000}, {ptr(100), 6, 900_000}, {ptr(100), 12, 1_200_000},
-	{nil, 6, 1_800_000}, {nil, 12, 2_800_000},
 }
 
 func main() {
@@ -140,15 +127,6 @@ func run(ctx context.Context, cfg config.Config) error {
 		if err := seedDemoReports(ctx, q, filepath.Join(cfg.SeedDir, "demo_reports")); err != nil {
 			return err
 		}
-		for _, pk := range packages {
-			lim := pgtype.Int4{}
-			if pk.limit != nil {
-				lim = pgtype.Int4{Int32: *pk.limit, Valid: true}
-			}
-			if err := q.UpsertPackage(ctx, store.UpsertPackageParams{ObjectsLimit: lim, Months: pk.months, PriceRub: pk.price}); err != nil {
-				return err
-			}
-		}
 		// dev: фиксированные доступы из README. prod: только если заданы переменные окружения.
 		adminEmail, adminPass := env("SEED_ADMIN_EMAIL", ""), env("SEED_ADMIN_PASSWORD", "")
 		demoPass := env("SEED_DEMO_PASSWORD", "")
@@ -164,17 +142,14 @@ func run(ctx context.Context, cfg config.Config) error {
 				return err
 			}
 		}
-		// Пользователь для показа без регистрации: email подтверждён, пакет на 25 объектов на 6 месяцев.
+		// Пользователь для показа без регистрации: email подтверждён.
 		if demoPass != "" {
 			dh, err := bcrypt.GenerateFromPassword([]byte(demoPass), bcrypt.DefaultCost)
 			if err != nil {
 				return err
 			}
-			uid, err := q.UpsertDemoUser(ctx, store.UpsertDemoUserParams{Email: "demo@soremo.local", PasswordHash: string(dh)})
+			_, err = q.UpsertDemoUser(ctx, store.UpsertDemoUserParams{Email: "demo@soremo.local", PasswordHash: string(dh)})
 			if err != nil {
-				return err
-			}
-			if err := q.EnsureDemoAccess(ctx, uid); err != nil {
 				return err
 			}
 		}
@@ -286,8 +261,6 @@ func setPassport(ctx context.Context, q *store.Queries, id, osmID int64, yearSou
 	}
 	return q.SetBuildingPassport(ctx, arg)
 }
-
-func ptr(v int32) *int32 { return &v }
 
 func env(key, def string) string {
 	if v := os.Getenv(key); v != "" {

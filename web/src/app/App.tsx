@@ -21,7 +21,7 @@ const VerifyPage = lazy(() => import('../features/auth/VerifyPage').then((m) => 
 const AccountPage = lazy(() => import('../features/account/AccountPage').then((m) => ({ default: m.AccountPage })));
 const PricingPage = lazy(() => import('../features/pricing/PricingPage').then((m) => ({ default: m.PricingPage })));
 const CheckoutPage = lazy(() => import('../features/pricing/CheckoutPage').then((m) => ({ default: m.CheckoutPage })));
-const CheckoutDonePage = lazy(() => import('../features/pricing/CheckoutPage').then((m) => ({ default: m.CheckoutDonePage })));
+const PortfolioPage = lazy(() => import('../features/account/PortfolioPage').then((m) => ({ default: m.PortfolioPage })));
 const DocumentsPage = lazy(() => import('../features/documents/DocumentsPage').then((m) => ({ default: m.DocumentsPage })));
 const AddObjectPage = lazy(() => import('../features/objects/AddObjectPage').then((m) => ({ default: m.AddObjectPage })));
 const AdminPage = lazy(() => import('../features/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
@@ -54,7 +54,7 @@ export function App() {
                 <Route path="/verify" element={<VerifyPage />} />
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/pricing" element={<PricingPage />} />
-                <Route path="/checkout/done" element={<CheckoutDonePage />} />
+                <Route path="/portfolio/:id" element={<PortfolioPage />} />
                 <Route path="/checkout/:paymentId" element={<CheckoutPage />} />
                 <Route path="/objects/new" element={<AddObjectPage />} />
                 <Route path="/objects/:id/documents" element={<DocumentsPage />} />

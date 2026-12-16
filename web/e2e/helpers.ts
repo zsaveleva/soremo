@@ -14,16 +14,19 @@ export async function signUp(page: Page, segment = 'Собственник') {
   return email;
 }
 
-export async function buyPackage(page: Page) {
-  await page.goto('/pricing');
-  await page.getByText('5', { exact: true }).first().click();
+export async function fillBuilding(page: Page, index = 0, area = '100') {
+  await page.getByLabel('Техническое состояние').nth(index).selectOption('limited');
+  await page.getByLabel(/Арендопригодная площадь/).nth(index).fill(area);
+}
+
+export async function pay(page: Page) {
   await page.getByRole('button', { name: 'Перейти к оплате' }).click();
   await page.getByLabel('Номер карты').fill('4242424242424242');
   await page.getByLabel('Срок действия').fill('1229');
   await page.getByLabel('CVC').fill('123');
   await page.getByLabel('Имя на карте').fill('E2E TEST');
   await page.getByRole('button', { name: /Оплатить/ }).click();
-  await expect(page.getByRole('heading', { name: 'Доступ открыт' })).toBeVisible();
+  await expect(page).toHaveURL(/\/(reports|portfolio)\//);
 }
 
 export async function asAdmin(page: Page) {

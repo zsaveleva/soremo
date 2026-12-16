@@ -22,7 +22,7 @@ type MockEngine struct {
 	Delay func(in EngineInput) time.Duration
 }
 
-func (MockEngine) Version() string { return "mock-1.1" }
+func (MockEngine) Version() string { return "mock-1.2" }
 
 func (m MockEngine) Run(ctx context.Context, in EngineInput) (EngineOutput, error) {
 	d := m.delay(in)
@@ -276,6 +276,12 @@ func Assess(in EngineInput) EngineOutput {
 	sort.SliceStable(cs, func(i, j int) bool { return cs[i].score > cs[j].score })
 
 	n := ScenarioCount(in.AccuracyLevel)
+	if in.Order != nil {
+		n = 2
+		if in.Order.Product == "extended" {
+			n = 4
+		}
+	}
 	out := EngineOutput{AccuracyLevel: in.AccuracyLevel, Methodology: Methodology, Warnings: []string{}}
 	for _, c := range cs[:n] {
 		out.Scenarios = append(out.Scenarios, build(in, c.p))
@@ -284,11 +290,10 @@ func Assess(in EngineInput) EngineOutput {
 	if in.Building.IsOKN {
 		out.Warnings = append(out.Warnings, "Здание — объект культурного наследия. Работы на фасадах и в предмете охраны требуют задания и согласования КГИОП; сроки и капвложения в отчёте это учитывают.")
 	}
-	switch in.AccuracyLevel {
-	case AccuracyLow:
-		out.Warnings = append(out.Warnings, "Низкая точность: техническое состояние здания не известно, капвложения оценены по аналогам. Загрузите техническое обследование, чтобы получить четыре сценария и точечные значения.")
-	case AccuracyMid:
-		out.Warnings = append(out.Warnings, "Средняя точность: принят документ общего характера. Техническое обследование сузит диапазоны и может изменить порядок сценариев.")
+	if in.Order != nil {
+		out.Warnings = append(out.Warnings, "Техническое состояние и арендопригодную площадь указал заказчик. Перед принятием решения проверьте данные по документам и на месте.")
+	} else if in.AccuracyLevel != AccuracyHigh {
+		out.Warnings = append(out.Warnings, "Оценка предварительная. Проверьте техническое состояние здания.")
 	}
 	Annotate(in, &out)
 	return out
@@ -329,6 +334,9 @@ func build(in EngineInput, p profile) Scenario {
 		Floors:         b.Floors,
 	}
 
+	if in.Order != nil {
+		before.AreaRentableM2 = in.Order.RentableM2
+	}
 	capexTotal := after.AreaTotalM2 * capex
 	revenue := after.AreaRentableM2 * rent * 12 * p.occupancy
 	payback := capexTotal / (revenue * p.noi)
@@ -339,7 +347,7 @@ func build(in EngineInput, p profile) Scenario {
 		desc += " Фасады и предмет охраны сохраняются, новые элементы — только внутри здания."
 		risks[len(risks)-1] = "Согласование работ в объекте культурного наследия с КГИОП удлиняет подготовку на 6–12 месяцев."
 	}
-	if in.AccuracyLevel == AccuracyLow {
+	if in.Order == nil && in.AccuracyLevel == AccuracyLow {
 		risks[0] = "Техническое состояние неизвестно: капвложения могут отличаться от расчёта на четверть в обе стороны."
 	}
 
@@ -426,13 +434,7 @@ func summary(in EngineInput, sc []Scenario) string {
 	return strings.TrimSpace(b.String())
 }
 
-const Methodology = "Модель оценивает 137 характеристик здания и его окружения, сгруппированных в восемь блоков: " +
-	"конструкция и объёмно-планировочные решения, техническое состояние, участок и градостроительные ограничения, " +
-	"правовой режим и охранные обязательства, транспорт, социальная инфраструктура, коммерческое окружение, " +
-	"рыночные ставки по функциям. Исходные данные — OpenStreetMap, Правила землепользования и застройки " +
-	"Санкт-Петербурга, перечень объектов культурного наследия, открытые данные о ставках аренды и стоимости " +
-	"строительства, а также документы, загруженные пользователем и принятые после проверки. Экономика — " +
-	"укрупнённая оценка в ценах 2026 года без НДС; срок окупаемости простой, без дисконтирования."
+const Methodology = "Демонстрационный расчёт по правилам. Для сравнения вариантов используются характеристики здания и окружения, примерные ставки аренды и затраты. Часть данных смоделирована. Окупаемость показана без дисконтирования."
 
 // ---- helpers ----
 

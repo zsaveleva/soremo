@@ -82,9 +82,10 @@ writeFileSync(new URL('demo-reports.json', out), JSON.stringify(reports));
 
 // Цены — те же, что в api/cmd/seed/main.go (ТЗ 7.5).
 const packages = [
-  [1, 1, 25000], [5, 1, 90000], [5, 3, 120000], [25, 1, 250000], [25, 3, 320000], [25, 6, 420000],
-  [100, 3, 700000], [100, 6, 900000], [100, 12, 1200000], [null, 6, 1800000], [null, 12, 2800000],
-].map(([objects_limit, months, price_rub], i) => ({ id: i + 1, objects_limit, months, price_rub }));
+  { id: 1, product: 'standard', objects_limit: 1, price_rub: 150000 },
+  { id: 2, product: 'extended', objects_limit: 1, price_rub: 250000 },
+  { id: 3, product: 'portfolio', objects_limit: 5, price_rub: 500000 },
+];
 writeFileSync(new URL('packages.json', out), JSON.stringify(packages));
 
 console.log(`static data: ${buildings.length} buildings, ${Object.keys(reports).length} demo reports`);

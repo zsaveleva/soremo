@@ -25,14 +25,19 @@ const SCREENS = [
   { name: 'pricing', path: '/pricing', who: 'guest' },
   { name: 'design', path: '/design', who: 'guest' },
   { name: 'not-found', path: '/nope', who: 'guest' },
-  { name: 'account-access', path: '/account?tab=access', who: 'user' },
+  { name: 'account-access', path: '/account?tab=portfolios', who: 'user' },
   { name: 'account-objects', path: '/account?tab=objects', who: 'user' },
   { name: 'account-docs', path: '/account?tab=docs', who: 'user' },
   { name: 'object-user', path: '/map?b=40', who: 'user', act: (p) => p.getByRole('button', { name: 'Развернуть карточку' }).click() },
   { name: 'report-user', path: 'REPORT', who: 'user' },
   { name: 'documents', path: '/objects/40/documents', who: 'user', act: (p) => p.locator('input[type=file]').setInputFiles('e2e/fixtures/techzaklyuchenie.pdf') },
   { name: 'add-object', path: '/objects/new', who: 'user' },
-  { name: 'checkout', path: '/pricing?objects=5&months=3', who: 'user', act: async (p) => { await p.getByRole('button', { name: 'Перейти к оплате' }).click(); await p.getByRole('heading', { name: 'Оплата' }).waitFor(); } },
+  { name: 'checkout', path: '/pricing?b=40', who: 'user', act: async (p) => {
+    await p.getByLabel('Техническое состояние').selectOption('good');
+    await p.getByLabel(/Арендопригодная площадь/).fill('100');
+    await p.getByRole('button', { name: 'Перейти к оплате' }).click();
+    await p.getByRole('heading', { name: 'Оплата' }).waitFor();
+  } },
   { name: 'admin-docs', path: '/admin?tab=documents&status=', who: 'admin' },
   { name: 'admin-users', path: '/admin?tab=users', who: 'admin' },
   { name: 'admin-payments', path: '/admin?tab=payments', who: 'admin' },

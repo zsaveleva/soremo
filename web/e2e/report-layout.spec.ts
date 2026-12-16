@@ -16,6 +16,30 @@ const report: Report = { id: 'demo-2', kind: 'demo', status: 'ready', created_at
   refined: true, accuracy_level: 'mid', engine_version, building, result: annotateStatic(building, result), dossier, information_as_of, mock_data };
 const screenshotStyle = fileURLToPath(new URL('./screenshot.css', import.meta.url));
 
+test('шапка и вкладки остаются доступны после прокрутки длинного отчёта', async ({ page }) => {
+  await page.route('**/api/v1/demo/reports/2', route => route.fulfill({ json: report }));
+  await page.goto('/demo/2');
+  const header = page.getByRole('banner');
+  const tabs = page.getByRole('tablist', { name: 'Разделы отчёта' });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole('tab', { name: 'Документы', exact: true }).click();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    for (const bottom of [false, true]) {
+      await page.evaluate((bottom) => window.scrollTo(0, bottom ? document.documentElement.scrollHeight : window.innerHeight * 2), bottom);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(900);
+      await expect.poll(() => header.evaluate(node => node.getBoundingClientRect().top)).toBe(0);
+      const headerBottom = await header.evaluate(node => node.getBoundingClientRect().bottom);
+      expect(Math.abs(await tabs.evaluate(node => node.getBoundingClientRect().top) - headerBottom)).toBeLessThan(1);
+    }
+    await page.getByRole('tab', { name: 'Объект', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Объект и контекст', exact: true })).toBeVisible();
+    expect(await page.locator('#object').evaluate(node => node.getBoundingClientRect().top))
+      .toBeGreaterThanOrEqual(await tabs.evaluate(node => node.getBoundingClientRect().bottom));
+  }
+});
+
 test('демо и печатная страница работают с пустой датой сведений', async ({ page }) => {
   await page.route('**/api/v1/demo/reports/2', route => route.fulfill({ json: { ...report, information_as_of: '', dossier: [], mock_data: false } }));
   await page.goto('/demo/2');

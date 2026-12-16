@@ -19,6 +19,7 @@ var ErrNotFound = errors.New("report not found")
 
 // View is the report as the frontend and the PDF template see it.
 type View struct {
+	Order         *engine.OrderData    `json:"order,omitempty"`
 	ID            string               `json:"id"`
 	Kind          string               `json:"kind"` // demo | user | shared
 	Status        string               `json:"status"`
@@ -26,7 +27,7 @@ type View struct {
 	EngineVersion string               `json:"engine_version"`
 	CreatedAt     time.Time            `json:"created_at"`
 	FinishedAt    *time.Time           `json:"finished_at"`
-	// Refined — отчёт пересчитан после принятия документов (ТЗ 4.4).
+	// Refined is retained for legacy reports with accepted documents.
 	Refined  bool                 `json:"refined"`
 	Building buildings.Card       `json:"building"`
 	Result   *engine.EngineOutput `json:"result"`
