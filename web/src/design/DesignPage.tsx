@@ -37,7 +37,7 @@ const NAV = [
   { id: 'fields', label: 'Поля ввода' },
   { id: 'tiles', label: 'Плитки выбора' },
   { id: 'range', label: 'Диапазон' },
-  { id: 'stepper', label: 'Конфигуратор пакета' },
+  { id: 'stepper', label: 'Формат отчёта' },
   { id: 'tabs', label: 'Вкладки' },
   { id: 'table', label: 'Таблица' },
   { id: 'status', label: 'Статусы' },
@@ -87,24 +87,19 @@ const TEP: Tep[] = [
   { label: 'Машино-места', before: 0, after: 64 },
 ];
 
-const OBJECTS = [
-  { value: 1, label: '1', caption: 'объект' },
-  { value: 5, label: '5', caption: 'объектов' },
-  { value: 25, label: '25', caption: 'объектов' },
-  { value: 100, label: '100', caption: 'объектов' },
-  { value: 0, label: 'Все', caption: '≈1000 объектов' },
+const FORMATS = [
+  { value: 'standard', label: 'Стандартный', caption: '1 здание' },
+  { value: 'extended', label: 'Расширенный', caption: '1 здание' },
+  { value: 'portfolio', label: 'Портфель', caption: '5 зданий' },
 ];
-
-const MONTHS_FOR: Record<number, number[]> = { 1: [1], 5: [1, 3], 25: [1, 3, 6], 100: [3, 6, 12], 0: [6, 12] };
 
 export function DesignPage() {
   const toast = useToast();
   const [segment, setSegment] = useState<(typeof SEGMENTS)[number]['value']>('investor');
   const [kind, setKind] = useState<'individual' | 'company'>('company');
   const [years, setYears] = useState<[number, number]>([1930, 1975]);
-  const [objects, setObjects] = useState(5);
-  const [months, setMonths] = useState(3);
-  const [tab, setTab] = useState<'access' | 'objects' | 'docs'>('objects');
+  const [product, setProduct] = useState('standard');
+  const [tab, setTab] = useState<'portfolios' | 'objects' | 'docs'>('objects');
   const [modal, setModal] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [files, setFiles] = useState<DropFile[]>(() => [
@@ -117,7 +112,6 @@ export function DesignPage() {
     },
   ]);
 
-  const allowed = MONTHS_FOR[objects]!;
 
   return (
     <>
@@ -258,31 +252,8 @@ export function DesignPage() {
           </div>
         </DocSection>
 
-        <DocSection id="stepper" title="Конфигуратор пакета" lead="Недоступные сочетания отключены и заштрихованы, а не скрыты: видно, что срок существует, но не для этого объёма.">
-          <div className={s.stack}>
-            <Stepper
-              legend="Объектов в пакете"
-              name="ds-objects"
-              value={objects}
-              onChange={(v) => {
-                setObjects(v);
-                if (!MONTHS_FOR[v]!.includes(months)) setMonths(MONTHS_FOR[v]![0]!);
-              }}
-              options={OBJECTS}
-            />
-            <Stepper
-              legend="Срок доступа"
-              name="ds-months"
-              value={months}
-              onChange={setMonths}
-              options={[1, 3, 6, 12].map((m) => ({
-                value: m,
-                label: String(m),
-                caption: m === 1 ? 'месяц' : m === 3 ? 'месяца' : 'месяцев',
-                disabled: !allowed.includes(m),
-              }))}
-            />
-          </div>
+        <DocSection id="stepper" title="Формат отчёта">
+          <Stepper legend="Формат заказа" name="ds-order" value={product} onChange={setProduct} options={FORMATS} />
         </DocSection>
 
         <DocSection id="tabs" title="Вкладки" lead="Разделы личного кабинета.">
@@ -291,13 +262,13 @@ export function DesignPage() {
             value={tab}
             onChange={setTab}
             items={[
-              { value: 'access', label: 'Доступ' },
-              { value: 'objects', label: 'Мои объекты', count: 3 },
+              { value: 'portfolios', label: 'Портфели' },
+              { value: 'objects', label: 'Отчёты', count: 3 },
               { value: 'docs', label: 'Документы', count: 1 },
             ]}
           >
             <p className={s.note}>
-              {tab === 'access' && 'Пакет «5 объектов на 3 месяца»: использовано 3 из 5, действует до 28 января 2027.'}
+              {tab === 'portfolios' && 'Портфель из пяти зданий. Сравните площади, капвложения и окупаемость.'}
               {tab === 'objects' && 'Три отчёта: Заставская ул., 33; Большой пр. В.О., 83; Цветочная ул., 6 лит.А.'}
               {tab === 'docs' && 'Техзаключение_Заставская_33_2024.pdf — на проверке'}
             </p>

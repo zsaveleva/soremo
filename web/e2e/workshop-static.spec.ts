@@ -1,17 +1,23 @@
 import { test, expect } from '@playwright/test';
 
-test('вариант в статическом демо переживает перезагрузку и появляется в отчёте', async ({ page }) => {
+import { fillBuilding, pay } from './helpers';
+
+test.beforeEach(async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill('demo@soremo.local');
   await page.getByLabel('Пароль').fill('demo1234');
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
   await expect(page).toHaveURL(/account/);
-  const id = await page.evaluate(async () => {
-    // Вызов того же клиента, которым пользуется кнопка моделирования на карте.
-    const path = '/src/api/client.ts';
-    const { api } = await import(path);
-    const response = await api('/buildings/4/reports', { method: 'POST' });
-    return response.report_id as string;
+});
+
+test('архивный отчёт сохраняет редактор и заявки на сведения', async ({ page }) => {
+  const id = await page.evaluate(() => {
+    const key = 'soremo-demo-v1';
+    const st = JSON.parse(localStorage.getItem(key)!);
+    const id = crypto.randomUUID();
+    st.reports.push({ id, building_id: 4, level: 'low', created_at: Date.now() - 15000 });
+    localStorage.setItem(key, JSON.stringify(st));
+    return id;
   });
   await page.goto(`/reports/${id}`);
   await expect(page.getByRole('heading', { name: 'Резюме', exact: true })).toBeVisible({ timeout: 20_000 });
@@ -62,6 +68,54 @@ test('вариант в статическом демо переживает п�
   await expect(info.locator('article')).toHaveCount(0);
   await page.reload();
   await expect(info.locator('article')).toHaveCount(0);
-  const used = await page.evaluate(() => JSON.parse(localStorage.getItem('soremo-demo-v1')!).access.objects_used);
-  expect(used).toBe(1);
+});
+
+test('стандартный заказ требует исходные данные и не продаёт подписку', async ({ page }) => {
+  await page.goto('/pricing?b=4');
+  await expect(page.getByRole('radio')).toHaveCount(3);
+  await expect(page.getByText('150 000 ₽').first()).toBeVisible();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.getByLabel('Техническое состояние')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page).toHaveScreenshot(`order-${width}.png`, { animations: 'disabled', fullPage: true });
+  }
+  await expect(page.getByRole('button', { name: 'Перейти к оплате' })).toBeDisabled();
+  await fillBuilding(page);
+  await pay(page);
+  await expect(page.getByRole('heading', { name: 'Резюме', exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText('2 сценария', { exact: true })).toBeVisible();
+  await expect(page.getByText('Проверить свою идею')).toHaveCount(0);
+  await expect(page.getByText('Влияние на окружение')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Арендопригодная площадь — 100 м²')).toBeVisible();
+});
+
+test('портфель сравнивает пять разных зданий и доступен в кабинете', async ({ page }) => {
+  await page.goto('/pricing?product=portfolio&b=4');
+  const addresses = await page.evaluate(async () => {
+    const path = '/src/api/client.ts';
+    const { api } = await import(path);
+    return Promise.all([4,5,6,7,8].map(async id => (await api('/buildings/' + id)).address as string));
+  });
+  const pick = async (address: string) => {
+    await page.getByRole('combobox', { name: 'Адрес или название здания' }).fill(address);
+    await page.getByRole('option').filter({ hasText: address }).first().click();
+  };
+  await pick(addresses[0]!);
+  await expect(page.getByRole('alert')).toContainText('уже в заказе');
+  await fillBuilding(page);
+  for (let i=1; i<5; i++) {
+    await expect(page.getByRole('button', { name: 'Перейти к оплате' })).toBeDisabled();
+    await pick(addresses[i]!);
+    await fillBuilding(page, i);
+  }
+  await pay(page);
+  await expect(page.getByRole('status')).toContainText('Все пять отчётов готовы', { timeout: 20000 });
+  await expect(page.getByRole('row')).toHaveCount(6);
+  await page.goto('/account?tab=portfolios');
+  await page.getByRole('link', { name: 'Сравнить здания' }).click();
+  await expect(page.getByRole('heading', { name: 'Сравнение зданий' })).toBeVisible();
 });

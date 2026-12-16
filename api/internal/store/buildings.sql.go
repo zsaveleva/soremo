@@ -39,19 +39,6 @@ func (q *Queries) DocumentStatsForBuilding(ctx context.Context, buildingID int64
 	return i, err
 }
 
-const ensureDemoAccess = `-- name: EnsureDemoAccess :exec
-INSERT INTO accesses (user_id, package_id, objects_limit, objects_used, starts_at, ends_at, status)
-SELECT $1::uuid, p.id, p.objects_limit, 0, now(), now() + make_interval(months => p.months), 'active'
-FROM packages p
-WHERE p.objects_limit = 25 AND p.months = 6
-  AND NOT EXISTS (SELECT 1 FROM accesses a WHERE a.user_id = $1::uuid AND a.status = 'active' AND a.ends_at > now())
-`
-
-func (q *Queries) EnsureDemoAccess(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, ensureDemoAccess, userID)
-	return err
-}
-
 const getBuilding = `-- name: GetBuilding :one
 SELECT b.id, b.city_id, b.address, b.name, b.year_built, b.original_function, b.floors,
        b.area_total_m2::float8 AS area_total_m2, b.area_site_m2::float8 AS area_site_m2,
@@ -680,23 +667,6 @@ func (q *Queries) UpsertDemoUser(ctx context.Context, arg UpsertDemoUserParams) 
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
-}
-
-const upsertPackage = `-- name: UpsertPackage :exec
-INSERT INTO packages (objects_limit, months, price_rub, is_active)
-VALUES ($1, $2, $3, true)
-ON CONFLICT (objects_limit, months) DO UPDATE SET price_rub = EXCLUDED.price_rub, is_active = true
-`
-
-type UpsertPackageParams struct {
-	ObjectsLimit pgtype.Int4
-	Months       int32
-	PriceRub     int64
-}
-
-func (q *Queries) UpsertPackage(ctx context.Context, arg UpsertPackageParams) error {
-	_, err := q.db.Exec(ctx, upsertPackage, arg.ObjectsLimit, arg.Months, arg.PriceRub)
-	return err
 }
 
 const upsertSeedBuilding = `-- name: UpsertSeedBuilding :one

@@ -6,7 +6,7 @@ import { useBuilding } from '../../api/queries';
 import type { Doc, DocKind, DocumentDetails, UtilityResource } from '../../api/types';
 import { upload } from '../../api/upload';
 import { TopBar } from '../../app/TopBar';
-import { AccuracyMeter, Badge, Button, ButtonLink, Field, FileDrop, Input, Select, Skeleton, Table, useToast } from '../../design/components';
+import {  Badge, Button, ButtonLink, Field, FileDrop, Input, Select, Skeleton, Table, useToast } from '../../design/components';
 import { formatBytes, formatDateShort } from '../../lib/format';
 import { DOC_KIND_LABEL, REVIEW_LABEL, REVIEW_TONE } from '../../lib/labels';
 import { useSession } from '../auth/session';
@@ -121,18 +121,7 @@ export function DocumentsPage() {
         {b ? <p className={s.addr}>{b.address}{b.name ? `, ${b.name}` : ''}</p> : <Skeleton width={260} height={20} />}
         <p className={s.intro}>Добавьте электронный документ, скан или фото бумажного оригинала. Дату и источник можно указать по читаемым реквизитам.</p>
 
-        {b && (
-          <div className={s.meter}>
-            <AccuracyMeter
-              level={b.accuracy.level}
-              hint={
-                b.accuracy.level === 'high'
-                  ? 'Принято техобследование: отчёт по объекту можно пересчитать бесплатно.'
-                  : 'Техническое обследование и экспертиза уточняют расчёт после проверки. ГПЗУ, документы сетей и техпаспорт дополняют сведения, но сами по себе не подтверждают техническое состояние.'
-              }
-            />
-          </div>
-        )}
+        <p className={s.intro}>Собственник или его представитель может бесплатно загрузить документы. После проверки они дополнят карточку здания.</p>
 
         <section className={s.section} aria-labelledby="up-h">
           <h2 id="up-h" className={s.h2}>

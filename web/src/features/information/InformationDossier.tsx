@@ -56,10 +56,10 @@ export function InformationDossier({ report, print }: { report: Report; print?: 
         {owner && !IS_STATIC && <ButtonLink size="sm" variant="ghost" to={uploadURL()}>Загрузить документы</ButtonLink>}
       </div>}
     </div>
-    <div className={s.base}><Badge tone="neutral">Базовый пакет</Badge><span>Паспорт, сценарии и экономика</span><a href="#object">Исходные данные</a></div>
+    <div className={s.base}><Badge tone="neutral">В отчёте</Badge><span>Паспорт, сценарии и экономика</span><a href="#object">Исходные данные</a></div>
 
     {visible.length === 0 ? <div className={s.empty}>
-      <Icon as={Building2} size={28} /><div><h3>{print ? 'Документы не использованы' : 'Сведения под вашу задачу'}</h3><p>{print ? 'Оценка выполнена на данных базового пакета.' : 'Добавьте только то, что нужно: участок, отдельную сеть или документы здания.'}</p></div>
+      <Icon as={Building2} size={28} /><div><h3>{print ? 'Документы не использованы' : 'Сведения под вашу задачу'}</h3><p>{print ? 'Дополнительные документы к отчёту не приложены.' : 'Добавьте только то, что нужно: участок, отдельную сеть или документы здания.'}</p></div>
     </div> : <div className={s.groups}>{GROUPS.map((group) => {
       const entries = visible.filter((i) => i.group === group.id);
       if (!entries.length) return null;
@@ -121,8 +121,8 @@ export function InformationDossier({ report, print }: { report: Report; print?: 
       <ButtonLink size="sm" to="/">Выбрать объект на карте</ButtonLink>
     </section>}
 
-    <details className={s.help} open={print || undefined} data-no-print><summary>Состав базы, стоимость и актуальность</summary>
-      <ul><li>Базовый пакет включает открытые сведения, сценарии и расчёты. Официальные документы выбираются отдельно.</li><li>Цена зависит от доступности, редкости и сложности получения. Редкие сетевые и архивные сведения стоят дороже.</li><li>Свои документы можно загрузить бесплатно. Файлы проходят модерацию; право собственности автоматически не проверяется.</li><li>Дата и срок действия показываются у каждого документа. Недавняя дата тоже требует сверки изменений.</li><li>Пороги повторной сверки: кадастр и ТУ — 6 месяцев, ГПЗУ и договоры — 12, изыскания — 24, техпаспорт — 36, обследование и экспертиза — 60. Это правила сервиса, а не юридические сроки.</li></ul>
+    <details className={s.help} open={print || undefined} data-no-print><summary>Состав отчёта, стоимость и актуальность</summary>
+      <ul><li>В отчёт входят сведения о здании, сценарии и расчёты. Официальные документы выбираются отдельно.</li><li>Цена зависит от доступности, редкости и сложности получения. Редкие сетевые и архивные сведения стоят дороже.</li><li>Свои документы можно загрузить бесплатно. Файлы проходят модерацию; право собственности автоматически не проверяется.</li><li>Дата и срок действия показываются у каждого документа. Недавняя дата тоже требует сверки изменений.</li><li>Пороги повторной сверки: кадастр и ТУ — 6 месяцев, ГПЗУ и договоры — 12, изыскания — 24, техпаспорт — 36, обследование и экспертиза — 60. Это правила сервиса, а не юридические сроки.</li></ul>
     </details>
 
     {!print && <div data-no-print><Modal open={catalogueOpen} title="Какие сведения вам нужны?" size="lg" onClose={() => setCatalogueOpen(false)} footer={<><span className={s.selectionCount}>Выбрано: {draft.length}</span>{canChoose ? <Button variant="primary" onClick={() => { setSelected(draft); request.reset(); setCatalogueOpen(false); }}>Применить выбор</Button> : <ButtonLink to="/account">В личный отчёт</ButtonLink>}<Button variant="ghost" onClick={() => setCatalogueOpen(false)}>Отмена</Button></>}>

@@ -16,7 +16,7 @@ export function TopBar() {
           Карта
         </NavLink>
         <NavLink to="/pricing" className={s.link}>
-          Пакеты
+          Цены
         </NavLink>
         {user?.role === 'admin' && (
           <NavLink to="/admin" className={s.link}>

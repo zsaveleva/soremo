@@ -70,16 +70,24 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
   await g.goto(base + '/no-such-page');
   await shoot(g, '13-not-found');
 
-  // Пользователь с пакетом
+  // Зарегистрированный пользователь
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
   const u = await ctx.newPage();
   await login(u, 'demo@soremo.local', 'demo1234');
-  await u.goto(base + '/account?tab=access');
+  await u.goto(base + '/account?tab=portfolios');
   await shoot(u, '14-account-access');
   const b = await anyBuilding(u);
   await u.goto(`${base}/map?b=${b.id}`);
   await shoot(u, '15-object-with-access', { full: false });
-  await u.getByRole('button', { name: 'Смоделировать сценарии' }).click();
+  await u.goto(base + '/pricing?b=' + b.id);
+  await u.getByLabel('Техническое состояние').selectOption('serviceable');
+  await u.getByLabel(/Арендопригодная площадь/).fill('100');
+  await u.getByRole('button', { name: 'Перейти к оплате' }).click();
+  await u.getByLabel('Номер карты').fill('4242424242424242');
+  await u.getByLabel('Срок действия').fill('1235');
+  await u.getByLabel('CVC').fill('123');
+  await u.getByLabel('Имя на карте').fill('DEMO TEST');
+  await u.getByRole('button', { name: /Оплатить/ }).click();
   await u.getByRole('heading', { name: 'Моделируем сценарии' }).waitFor();
   await u.waitForTimeout(3300);
   await u.screenshot({ path: `${out}/16-modelling-${w}.png` });
@@ -95,7 +103,9 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
   await shoot(u, '20-documents-upload');
   await u.goto(base + '/objects/new?address=Кожевенная линия, 40');
   await shoot(u, '21-add-object', { full: w > 600 });
-  await u.goto(base + '/pricing?objects=25&months=6');
+  await u.goto(base + '/pricing?product=extended&b=' + b.id);
+  await u.getByLabel('Техническое состояние').selectOption('good');
+  await u.getByLabel(/Арендопригодная площадь/).fill('100');
   await shoot(u, '22-pricing-signed-in');
   await u.getByRole('button', { name: 'Перейти к оплате' }).click();
   await u.getByRole('heading', { name: 'Оплата' }).waitFor();

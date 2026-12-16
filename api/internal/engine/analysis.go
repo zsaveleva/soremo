@@ -161,6 +161,14 @@ func feasibility(in EngineInput, code string) FeasibilityVerdict {
 		v.Checks = append(v.Checks, Check{Status: s, Text: text})
 		v.Status = worse(v.Status, s)
 	}
+	if in.Order != nil {
+		switch in.Order.Condition {
+		case "limited":
+			add(NeedsCheck, "Здание ограниченно работоспособно. Уточните объём усиления конструкций.")
+		case "emergency":
+			add(Restricted, "Заказчик указал аварийное состояние. До выбора сценария требуется обследование конструкций.")
+		}
+	}
 	if !ok {
 		add(NeedsCheck, "Для этой функции нет правил проверки: оцените реализуемость с проектировщиком.")
 		return v
@@ -394,7 +402,7 @@ func nextSteps(in EngineInput, sc []Scenario) []string {
 	b := in.Building
 	var s []string
 	if in.AccuracyLevel != AccuracyHigh {
-		s = append(s, "Заказать техническое обследование и загрузить заключение: точность вырастет до ≈85%, отчёт покажет четыре сценария, пересчёт бесплатный.")
+		s = append(s, "Провести техническое обследование и уточнить объём работ по усилению конструкций.")
 	}
 	s = append(s, "Получить выписку ЕГРН и ГПЗУ по участку — бесплатно в НСПД или на Госуслугах: они подтвердят границы участка и разрешённое использование.")
 

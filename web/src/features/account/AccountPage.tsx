@@ -1,3 +1,4 @@
+import { products } from '../../api/orders';
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { LogOut, Map as MapIcon, Plus, Upload } from 'lucide-react';
@@ -6,29 +7,20 @@ import { api } from '../../api/client';
 import { useMyDocuments, useMyObjectRequests, useMyReports } from '../../api/queries';
 import type { MyReport } from '../../api/types';
 import { TopBar } from '../../app/TopBar';
-import { AccuracyMeter, Badge, Button, ButtonLink, SkeletonText, Table, Tabs } from '../../design/components';
+import { Badge, Button, ButtonLink, SkeletonText, Table, Tabs } from '../../design/components';
 import { Footprint } from '../../design/Logo';
-import { formatBytes, formatDate, formatDateShort, formatObjects } from '../../lib/format';
+import { formatBytes, formatDateShort } from '../../lib/format';
 import { DOC_KIND_LABEL, REVIEW_LABEL, REVIEW_TONE } from '../../lib/labels';
-import { useSession, type Segment } from '../auth/session';
+import { useSession } from '../auth/session';
 import s from './AccountPage.module.css';
 
-type Tab = 'access' | 'objects' | 'docs';
-
-// Подсказки зависят от сегмента (ТЗ 5.5).
-const HINTS: Record<Segment, string> = {
-  owner: 'Загрузите техобследование, чтобы получить точный отчёт по своему зданию: после проверки точность вырастет до ≈85%.',
-  investor: 'Сравните несколько объектов: пакет на 5 объектов стоит дешевле пяти отдельных.',
-  consultant: 'Пакет на 25 объектов на 3 месяца подходит для портфельного анализа по району или заказчику.',
-  government: 'Пакет «Все объекты» показывает сценарии по всему нежилому фонду базы — для планирования программ реновации.',
-  other: 'Три примера отчётов на карте открыты без пакета: с них удобно начать.',
-};
+type Tab = 'portfolios' | 'objects' | 'docs';
 
 export function AccountPage() {
-  const { user, access, notifications, loading, signOut, reload } = useSession();
+  const { user, notifications, loading, signOut, reload } = useSession();
   const [params, setParams] = useSearchParams();
   const [leaving, setLeaving] = useState(false);
-  const tab = (params.get('tab') as Tab) ?? (access ? 'objects' : 'access');
+  const tab: Tab = params.get('tab') === 'portfolios' ? 'portfolios' : params.get('tab') === 'docs' ? 'docs' : 'objects';
   const welcome = (useLocation().state as { welcome?: boolean } | null)?.welcome;
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -73,7 +65,7 @@ export function AccountPage() {
           </Button>
         </header>
 
-        {welcome && !access && <p className={s.welcome}>Email подтверждён. Выберите пакет, чтобы получить первый отчёт.</p>}
+        {welcome && <p className={s.welcome}>Email подтверждён. Карточки зданий доступны бесплатно.</p>}
 
         {notifications.length > 0 && (
           <section className={s.notes} aria-label="Уведомления">
@@ -96,19 +88,19 @@ export function AccountPage() {
           </section>
         )}
 
-        <p className={s.hint}>{HINTS[user.segment]}</p>
+        <div className={s.hint}><ButtonLink to="/pricing" variant="primary">Заказать отчёт</ButtonLink></div>
 
         <Tabs
           label="Разделы кабинета"
           value={tab}
           onChange={setTab}
           items={[
-            { value: 'access', label: 'Доступ' },
-            { value: 'objects', label: 'Мои объекты', count: reports.data?.length },
+            { value: 'objects', label: 'Отчёты', count: reports.data?.length },
+            { value: 'portfolios', label: 'Портфели' },
             { value: 'docs', label: 'Документы', count: docs.data?.length },
           ]}
         >
-          {tab === 'access' && <AccessTab />}
+          {tab === 'portfolios' && <Portfolios reports={reports.data} />}
           {tab === 'objects' && (
             <ObjectsTab
               reports={reports.data}
@@ -126,60 +118,21 @@ export function AccountPage() {
   );
 }
 
-function AccessTab() {
-  const { access } = useSession();
-  if (!access)
-    return (
-      <Empty
-        text="Активного пакета нет. Пакет — это число объектов, по которым можно получать отчёты, и срок доступа: от 1 объекта на месяц до всех объектов базы на год."
-        action={
-          <ButtonLink to="/pricing" variant="primary">
-            Выбрать пакет
-          </ButtonLink>
-        }
-      />
-    );
-  const limit = access.objects_limit;
-  const left = limit === null ? null : limit - access.objects_used;
-  const days = Math.max(0, Math.ceil((new Date(access.ends_at).getTime() - Date.now()) / 86_400_000));
-  return (
-    <div className={s.access}>
-      <dl className={s.accessNums}>
-        <div>
-          <dt>Пакет</dt>
-          <dd>{formatObjects(limit)}</dd>
-        </div>
-        <div>
-          <dt>Использовано</dt>
-          <dd>{limit === null ? formatObjects(access.objects_used) : `${access.objects_used} из ${limit}`}</dd>
-        </div>
-        <div>
-          <dt>Действует до</dt>
-          <dd>{formatDate(access.ends_at)}</dd>
-        </div>
-      </dl>
-      {limit !== null && (
-        <div className={s.usage} role="img" aria-label={`Использовано ${access.objects_used} из ${limit} объектов`}>
-          <span style={{ width: `${Math.min(100, (access.objects_used / limit) * 100)}%` }} />
-        </div>
-      )}
-      <p className={s.muted}>
-        {left === null
-          ? `Осталось ${days} дн. доступа ко всем объектам базы.`
-          : left > 0
-            ? `Можно смоделировать ещё ${formatObjects(left)}. Осталось ${days} дн. Повторное моделирование тех же объектов лимит не тратит.`
-            : 'Лимит исчерпан: пересчёт уже смоделированных объектов доступен, новые — после продления.'}
-      </p>
-      <div className={s.actions}>
-        <ButtonLink to="/pricing" variant={left === 0 || days < 14 ? 'primary' : 'secondary'}>
-          Продлить или сменить пакет
-        </ButtonLink>
-        <ButtonLink to="/" icon={MapIcon} variant="ghost">
-          К карте
-        </ButtonLink>
-      </div>
-    </div>
-  );
+function Portfolios({ reports }: { reports?: MyReport[] }) {
+  if (!reports) return <SkeletonText lines={3} />;
+  const groups = new Map<string, MyReport[]>();
+  for (const r of reports) {
+    if (r.product !== 'portfolio' || !r.order_id) continue;
+    const group = groups.get(r.order_id) ?? [];
+    group.push(r);
+    groups.set(r.order_id, group);
+  }
+  if (!groups.size) return <Empty text="В портфеле можно сравнить пять зданий." action={<ButtonLink to="/pricing?product=portfolio">Собрать портфель</ButtonLink>} />;
+  return <div className={s.stack}>{Array.from(groups, ([id, group]) => <section key={id}>
+    <h2>Портфель от {formatDateShort(group[0]!.created_at)}</h2>
+    <p className={s.hint}>{group.map(r => r.address).join(' • ')}</p>
+    <ButtonLink to={`/portfolio/${id}`}>Сравнить здания</ButtonLink>
+  </section>)}</div>;
 }
 
 function ObjectsTab({
@@ -196,7 +149,7 @@ function ObjectsTab({
     <div className={s.stack}>
       {reports.length === 0 ? (
         <Empty
-          text="Пока нет отчётов. Выберите объект на карте и нажмите «Смоделировать сценарии»."
+          text="Пока нет отчётов. Выберите объект на карте и нажмите «Заказать отчёт»."
           action={
             <ButtonLink to="/" variant="primary" icon={MapIcon}>
               К карте
@@ -220,21 +173,9 @@ function ObjectsTab({
               ),
             },
             { key: 'd', header: 'Отчёт', render: (r) => formatDateShort(r.finished_at ?? r.created_at) },
-            { key: 'p', header: 'Точность', width: '180px', render: (r) => <AccuracyMeter level={r.accuracy_level} compact /> },
-            {
-              key: 's',
-              header: 'Статус',
-              render: (r) =>
-                r.status === 'ready' ? (
-                  r.accuracy_level === 'low' ? (
-                    <Badge tone="draft">Черновик без документов</Badge>
-                  ) : (
-                    <Badge tone="accepted">Уточнён</Badge>
-                  )
-                ) : (
-                  <Badge tone="pending">Считается</Badge>
-                ),
-            },
+            { key: 'p', header: 'Формат', render: (r) => r.product ? products[r.product] : 'Архив' },
+            { key: 's', header: 'Статус', render: (r) => r.status === 'ready'
+              ? <Badge tone="accepted">Готов</Badge> : <Badge tone="pending">{r.status === 'failed' ? 'Ошибка' : 'Готовится'}</Badge> },
           ]}
         />
       )}
@@ -278,7 +219,7 @@ function DocsTab() {
   if (data.length === 0)
     return (
       <Empty
-        text="Документов нет. Техническое обследование или экспертиза поднимают точность отчёта с ≈30% до ≈85%; загрузить их можно из карточки объекта или отчёта."
+        text="Документов пока нет. Загрузите их бесплатно из карточки здания или из отчёта."
         action={
           <ButtonLink to="/" icon={Upload}>
             Выбрать объект на карте

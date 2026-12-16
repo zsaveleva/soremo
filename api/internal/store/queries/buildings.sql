@@ -94,11 +94,6 @@ ON CONFLICT (building_id) DO UPDATE SET
     commercial_density = EXCLUDED.commercial_density, business_activity = EXCLUDED.business_activity,
     updated_at = now();
 
--- name: UpsertPackage :exec
-INSERT INTO packages (objects_limit, months, price_rub, is_active)
-VALUES ($1, $2, $3, true)
-ON CONFLICT (objects_limit, months) DO UPDATE SET price_rub = EXCLUDED.price_rub, is_active = true;
-
 -- name: UpsertAdmin :exec
 INSERT INTO users (email, password_hash, email_verified_at, type, segment, role)
 VALUES ($1, $2, now(), 'company', 'other', 'admin')
@@ -155,10 +150,3 @@ INSERT INTO users (email, password_hash, email_verified_at, type, segment, compa
 VALUES ($1, $2, now(), 'company', 'investor', 'ООО «Демо-инвест»', 'user')
 ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, email_verified_at = coalesce(users.email_verified_at, now())
 RETURNING id;
-
--- name: EnsureDemoAccess :exec
-INSERT INTO accesses (user_id, package_id, objects_limit, objects_used, starts_at, ends_at, status)
-SELECT @user_id::uuid, p.id, p.objects_limit, 0, now(), now() + make_interval(months => p.months), 'active'
-FROM packages p
-WHERE p.objects_limit = 25 AND p.months = 6
-  AND NOT EXISTS (SELECT 1 FROM accesses a WHERE a.user_id = @user_id::uuid AND a.status = 'active' AND a.ends_at > now());

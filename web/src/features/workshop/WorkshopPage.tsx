@@ -45,7 +45,7 @@ export function WorkshopPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const reportQuery = useQuery({ queryKey: ['report', id], queryFn: ({ signal }) => api<Report>(`/reports/${id}`, { signal }), enabled: !loading && !!user });
   const report = reportQuery.data;
-  const canEdit = report?.status === 'ready' && report.can_share === true;
+  const canEdit = report?.status === 'ready' && report.can_share === true && !report.order;
   const functions = useQuery({ queryKey: ['scenario-functions'], queryFn: () => api<ScenarioFunction[]>('/scenario-functions'), staleTime: Infinity, enabled: canEdit });
   const code = functionCode || report?.result?.scenarios[0]?.function_code || '';
   const errors = useMemo(() => {

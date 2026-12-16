@@ -1,3 +1,4 @@
+import type { OrderData, Product } from './orders';
 import type { FeatureCollection, Point, Polygon } from 'geojson';
 
 export type BuildingFunction =
@@ -54,6 +55,7 @@ export type BuildingZones = {
 export type YearSource = 'osm' | 'manual' | 'generated' | 'user';
 
 export type BuildingCard = {
+  locked?: boolean;
   id: number;
   address: string;
   name: string | null;
@@ -137,6 +139,7 @@ export type ScenarioVariant = { id: string; name: string; scenario: Scenario; en
 export type ReportStatus = 'queued' | 'running' | 'ready' | 'failed';
 
 export type Report = {
+  order?: OrderData;
   id: string;
   kind: 'demo' | 'user' | 'shared';
   status: ReportStatus;
@@ -160,6 +163,8 @@ export type Report = {
 export type DemoBuilding = { id: number; address: string; name: string | null; center: [number, number] };
 
 export type MyReport = {
+  product?: Product;
+  order_id?: string;
   id: string;
   building_id: number;
   address: string;

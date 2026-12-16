@@ -1,3 +1,4 @@
+import { conditions, products } from '../../api/orders';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownToLine, Info, Upload } from 'lucide-react';
@@ -89,13 +90,15 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
           <div className={s.kicker}>
             {report.kind === 'demo' ? (
               <Badge tone="neutral">Пример отчёта</Badge>
+            ) : report.order ? (
+              <Badge tone="neutral">{products[report.order.product]}</Badge>
             ) : report.refined ? (
               <Badge tone="accepted">Уточнён по документам</Badge>
             ) : (
               <Badge tone="draft">Черновик без документов</Badge>
             )}
             <span>Отчёт от {formatDate(report.finished_at ?? report.created_at)}</span>
-            {report.mock_data && <Badge tone="neutral">Полный комплект мок-данных</Badge>}
+            {report.mock_data && <Badge tone="neutral">Демонстрационные данные</Badge>}
           </div>
           <h1 className={s.title}>{b.address}</h1>
           <p className={s.sub}>
@@ -103,9 +106,11 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
             {b.year_built} год, {FUNCTION_LABEL[b.original_function].toLowerCase()}, {formatArea(b.area_total_m2)}
           </p>
           <div className={s.headRow}>
-            <div className={s.meter}>
-              <AccuracyMeter level={level} compact />
-            </div>
+            {report.order ? <div>
+              <strong>Данные заказчика</strong>
+              <p>Техническое состояние — {conditions[report.order.condition].toLowerCase()}</p>
+              <p>Арендопригодная площадь — {report.order.rentable_m2.toLocaleString('ru-RU')} м²</p>
+            </div> : <div className={s.meter}><AccuracyMeter level={level} compact /></div>}
             {!print && <div className={s.headActions} data-no-print>
             {onDownload && (
               <Button data-no-print icon={ArrowDownToLine} onClick={onDownload} pending={downloading} pendingLabel="Готовим PDF…">
@@ -216,7 +221,7 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
           lead={print ? undefined : 'Сравните ключевые показатели. Детали открываются у нужного сценария.'}
         >
           {r.scenarios.map((sc, i) => (
-            <ScenarioSection key={sc.title} sc={sc} index={i} level={level} print={print} />
+            <ScenarioSection key={sc.title} sc={sc} index={i} level={level} print={print} report={report} />
           ))}
         </DocSection>
 
@@ -247,42 +252,11 @@ export function ReportView({ report, improveAction, onDownload, downloading, act
           </li>)}</ol></details>
         </DocSection>}
 
-        {level !== 'high' && (
+        {!report.order && level !== 'high' && (
           <DocSection hidden={hidden('overview')} id="accuracy" title="Как повысить точность">
             <div className={s.improve}>
               {!print && <div data-no-print>{improveAction}</div>}
-              <details className={s.disclosure} open={print || undefined}><summary>Как документы уточняют расчёт</summary><table className={s.levels}>
-                <thead>
-                  <tr>
-                    <th scope="col" />
-                    <th scope="col">Сейчас</th>
-                    <th scope="col">После техобследования</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <th scope="row">Точность</th>
-                    <td>{level === 'low' ? '≈30%' : '≈60%'}</td>
-                    <td>≈85%</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Сценариев</th>
-                    <td>{r.scenarios.length}</td>
-                    <td>4</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Числа</th>
-                    <td>{level === 'low' ? 'Диапазоны −20…+25%' : 'Диапазоны −10…+12%'}</td>
-                    <td>Точечные значения</td>
-                  </tr>
-                </tbody>
-              </table>
-              <p>
-                Модель не видит состояние каркаса, перекрытий, кровли и инженерных систем — от них зависят капвложения и
-                допустимые функции. Подойдёт техническое заключение или экспертиза не старше пяти лет. Проверка занимает до
-                2 рабочих дней, пересчёт после неё бесплатный.
-              </p>
-              </details>
+              <p>Перед заказом укажите техническое состояние и арендопригодную площадь. Заключение об обследовании поможет уточнить объём работ. Сверьте его дату и источник.</p>
             </div>
           </DocSection>
         )}
@@ -319,7 +293,7 @@ function tepValue(v: number, area?: boolean) {
   return area ? formatArea(v) : formatNumber(v);
 }
 
-function ScenarioSection({ sc, index, level, print }: { sc: Scenario; index: number; level: Report['accuracy_level']; print?: boolean }) {
+function ScenarioSection({ sc, index, level, print, report }: { report: Report; sc: Scenario; index: number; level: Report['accuracy_level']; print?: boolean }) {
   const id = `scenario-${index + 1}`;
   const e = sc.economics;
   const a = sc.assumptions;
@@ -346,6 +320,7 @@ function ScenarioSection({ sc, index, level, print }: { sc: Scenario; index: num
       </summary>
       <div className={s.scenarioBody}>
       <p className={s.scText}>{sc.description}</p>
+      {report.order?.product === 'extended' && <Neighbourhood sc={sc} building={report.building} />}
 
       {sc.feasibility && <div className={s.assessment}>
         <div className={s.assessmentHead}>
@@ -410,7 +385,7 @@ function ScenarioSection({ sc, index, level, print }: { sc: Scenario; index: num
           Допущения: капвложения {formatNumber(a.capex_per_m2_rub / 1000)} тыс. ₽ на м² общей площади, аренда{' '}
           {formatNumber(a.rent_rub_m2_month)} ₽ за м² в месяц, заполняемость {formatPercent(a.occupancy)}, чистый доход{' '}
           {formatPercent(a.noi_share)} выручки.
-          {level !== 'high' && ' Диапазон отражает неизвестное техническое состояние.'}
+          {level !== 'high' && ' Диапазон учитывает неопределённость объёма работ.'}
         </p>
       )}
 
@@ -426,13 +401,10 @@ function ScenarioSection({ sc, index, level, print }: { sc: Scenario; index: num
   );
 }
 
-export function ImproveForDemo() {
+export function ImproveForDemo({ buildingId }: { buildingId: number }) {
   return (
     <div className={s.improveActions}>
-      <ButtonLink variant="primary" to="/signup">
-        Зарегистрироваться
-      </ButtonLink>
-      <ButtonLink to="/pricing">Пакеты и цены</ButtonLink>
+      <ButtonLink variant="primary" to={`/pricing?b=${buildingId}`}>Выбрать отчёт по этому зданию</ButtonLink>
     </div>
   );
 }
@@ -445,4 +417,20 @@ export function ImproveForUser({ buildingId }: { buildingId: number }) {
       </ButtonLink>
     </div>
   );
+}
+
+function Neighbourhood({ sc, building }: { sc: Scenario; building: Report['building'] }) {
+  const { context: area, area_site_m2, area_footprint_m2 } = building;
+  const delta = sc.tep.after.area_rentable_m2 - sc.tep.before.area_rentable_m2;
+  const parking = sc.tep.after.parking;
+  const free = Math.max(0, area_site_m2 - area_footprint_m2);
+  return <section className={s.assessment}>
+    <h4>Влияние на окружение</h4>
+    <p>Площадь для аренды {delta === 0 ? 'не изменится' : <>{delta > 0 ? 'вырастет' : 'сократится'} на {Math.abs(delta).toLocaleString('ru-RU')} м²</>}.
+      {' '}В радиусе 500 м — {area.social_500m} социальных объектов. {delta > 0 ? 'Проверьте, где новые потоки посетителей пересекутся с маршрутами жителей.' : 'Сверьте часы работы объекта и соседних учреждений.'}</p>
+    <p>До метро «{area.metro_name}» — {formatNumber(area.metro_dist_m)} м. {area.metro_dist_m > 1000 ? 'Проверьте нагрузку на подъезды и остановки наземного транспорта.' : 'Проверьте пропускную способность тротуаров между зданием и станцией.'}</p>
+    <p>Потребность в парковке — {parking} мест. {free > 0 ? <>За пределами застройки на участке {formatArea(free)}. </> : null}
+      {parking * 25 > free ? 'При ориентире 25 м² на место с проездами наземная стоянка не поместится. Изучите варианты вне участка и риск нагрузки на соседние улицы.' : 'До размещения стоянки проверьте проезды, озеленение и пешеходные связи.'}</p>
+    {building.is_okn && <p>Для объекта культурного наследия отдельно проверьте, как новые входы, вывески и подъезды повлияют на исторический облик улицы.</p>}
+  </section>;
 }

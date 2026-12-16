@@ -11,8 +11,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/soremo/city/api/internal/access"
-	"github.com/soremo/city/api/internal/buildings"
 	"github.com/soremo/city/api/internal/reports"
 	"github.com/soremo/city/api/internal/store"
 )
@@ -22,28 +20,6 @@ type reportsHandler struct {
 	demo *reports.Demo
 	pdf  *reports.PDFRenderer
 	q    *store.Queries
-}
-
-func (h *reportsHandler) start(w http.ResponseWriter, r *http.Request) {
-	bid, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err != nil {
-		writeError(w, http.StatusNotFound, CodeNotFound, "Объект не найден.", nil)
-		return
-	}
-	p, _ := principal(r)
-	id, err := h.svc.Start(r.Context(), p.UserID, bid)
-	switch {
-	case errors.Is(err, buildings.ErrNotFound):
-		writeError(w, http.StatusNotFound, CodeNotFound, "Объект не найден.", nil)
-	case errors.Is(err, access.ErrNoAccess):
-		writeError(w, http.StatusPaymentRequired, CodeAccessExpired, "Для отчёта нужен доступ: выберите пакет.", nil)
-	case errors.Is(err, access.ErrQuotaExceeded):
-		writeError(w, http.StatusPaymentRequired, CodeQuotaExceeded, "Лимит объектов в пакете исчерпан.", nil)
-	case err != nil:
-		writeInternal(w, r, err)
-	default:
-		writeJSON(w, http.StatusAccepted, map[string]any{"report_id": id, "status": "queued"})
-	}
 }
 
 func (h *reportsHandler) get(w http.ResponseWriter, r *http.Request) {
@@ -197,7 +173,7 @@ func (h *reportsHandler) sharedPDF(w http.ResponseWriter, r *http.Request) {
 
 // pdfLayout versions cached PDFs: bump it when the report layout changes so
 // files printed with the old layout are not served again.
-const pdfLayout = 13
+const pdfLayout = 14
 
 func reportPDFKey(v reports.View) string {
 	ids := ""
@@ -228,4 +204,23 @@ func (h *reportsHandler) mine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, list)
+}
+
+func (h *reportsHandler) retry(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, CodeNotFound, "Отчёт не найден.", nil)
+		return
+	}
+	p, _ := principal(r)
+	err = h.svc.Retry(r.Context(), p.UserID, id)
+	if errors.Is(err, reports.ErrNotReady) {
+		writeError(w, http.StatusConflict, CodeConflict, "Повторить можно только неудавшуюся подготовку оплаченного отчёта.", nil)
+		return
+	}
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

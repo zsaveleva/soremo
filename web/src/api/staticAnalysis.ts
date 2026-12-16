@@ -14,10 +14,12 @@ const RULES: Record<string, { from: string[]; industrial?: boolean; social?: boo
   sport_center: { from: ['sport'], missing: 'Высота залов и пролёты без колонн' },
 };
 
-function explain(b: BuildingCard, sc: Scenario, all: Scenario[]) {
+function explain(b: BuildingCard, sc: Scenario, all: Scenario[], condition?: string) {
   const rule = RULES[sc.function_code];
   const checks: FeasibilityVerdict['checks'] = [];
   const add = (status: Feasibility, text: string) => checks.push({ status, text });
+  if (condition === 'limited') add('check', 'Здание ограниченно работоспособно. Уточните объём усиления конструкций.');
+  if (condition === 'emergency') add('restricted', 'Заказчик указал аварийное состояние. До выбора сценария требуется обследование конструкций.');
   const compatible = !!rule?.from.includes(b.original_function);
   add(compatible ? 'feasible' : 'check', compatible
     ? `Исходное назначение совместимо с функцией по правилам демо-модели. ВРИ «${b.vri}» нужно сверить с документами.`
@@ -59,8 +61,8 @@ function explain(b: BuildingCard, sc: Scenario, all: Scenario[]) {
 }
 
 /** Дополняет старые демо-отчёты, сохраняя их расчётные числа и ручные пояснения. */
-export function annotateStatic(b: BuildingCard, out: EngineOutput): EngineOutput {
-  out.scenarios.forEach((sc) => explain(b, sc, out.scenarios));
+export function annotateStatic(b: BuildingCard, out: EngineOutput, condition?: string): EngineOutput {
+  out.scenarios.forEach((sc) => explain(b, sc, out.scenarios, condition));
   out.tech_risks ??= [
     { element: 'Каркас и перекрытия', note: 'Проверить несущую способность, трещины и прогибы обследованием.', reserve: { min: 5, max: 15 } },
     { element: 'Кровля и фасады', note: b.is_okn ? 'Уточнить предмет охраны и объём реставрации.' : 'Проверить протечки и состояние ограждающих конструкций.', reserve: { min: 3, max: 8 } },

@@ -100,11 +100,23 @@ type Document struct {
 	CreatedAt     pgtype.Timestamptz
 }
 
+type DocumentDetail struct {
+	DocumentID uuid.UUID
+	Details    []byte
+}
+
 type EmailToken struct {
 	TokenHash string
 	UserID    uuid.UUID
 	ExpiresAt pgtype.Timestamptz
 	UsedAt    pgtype.Timestamptz
+}
+
+type InformationRequestRow struct {
+	ReportID  uuid.UUID
+	UserID    uuid.UUID
+	Items     []byte
+	CreatedAt pgtype.Timestamptz
 }
 
 type Job struct {
@@ -144,17 +156,19 @@ type Package struct {
 	Months       int32
 	PriceRub     int64
 	IsActive     bool
+	Product      string
 }
 
 type Payment struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	PackageID int32
-	AccessID  uuid.NullUUID
-	AmountRub int64
-	Status    string
-	Provider  string
-	CreatedAt pgtype.Timestamptz
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	PackageID  int32
+	AccessID   uuid.NullUUID
+	AmountRub  int64
+	Status     string
+	Provider   string
+	CreatedAt  pgtype.Timestamptz
+	OrderItems []byte
 }
 
 type RefreshToken struct {
@@ -180,6 +194,16 @@ type Report struct {
 	FinishedAt    pgtype.Timestamptz
 	ShareToken    pgtype.Text
 	SharedAt      pgtype.Timestamptz
+	PaymentID     uuid.NullUUID
+}
+
+type ScenarioVariant struct {
+	ID            uuid.UUID
+	ReportID      uuid.UUID
+	Name          string
+	Scenario      []byte
+	EngineVersion string
+	CreatedAt     pgtype.Timestamptz
 }
 
 type User struct {

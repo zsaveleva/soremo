@@ -31,7 +31,7 @@ export function DemoReportPage() {
       ) : !data ? (
         <ReportSkeleton />
       ) : (
-        <ReportView report={data} improveAction={<ImproveForDemo />} onDownload={IS_STATIC ? () => window.print() : pdf.download} downloading={pdf.pending} />
+        <ReportView report={data} improveAction={<ImproveForDemo buildingId={id} />} onDownload={IS_STATIC ? () => window.print() : pdf.download} downloading={pdf.pending} />
       )}
     </>
   );
